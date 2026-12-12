@@ -82,7 +82,11 @@ const TIPOS = {
 // O mapa é desenhado em 3D com o Three.js (servido pelo próprio Jarvis em /vendor).
 // Pontos e fios são desenhados com shaders próprios, para ficarem iguais ao visual 2D aprovado.
 const cv = $('#cv'), lab = $('#lab'), lctx = lab.getContext('2d');
-let W = 1, H = 1, DPR = 1, PR = 1;
+let W = 1, H = 1, DPR = 1, PR = 1, LPR = 1;
+// Céu de estrelas atrás do mapa (canvas próprio, sem WebGL). Para quem pede menos movimento, fica parado.
+const ceu = $('#ceu'), cctx = ceu ? ceu.getContext('2d') : null;
+const calmo = window.matchMedia('(prefers-reduced-motion: reduce)');
+let ceuCamadas = [], ceuBrilhos = [], ceuTam = '', ceuUlt = '', angAnt = null, angAcum = 0;
 let nodes = [], links = [], porId = new Map();
 let foco = null, foco2 = null, caminho = null, alpha = 1, modoFoco = false, pulsos = true;
 let rep = 100, dist = 38, mostrarNomes = true, girarSozinho = true;
@@ -106,8 +110,9 @@ const COR = {}; for (const k in TIPOS) COR[k] = hexRgb(TIPOS[k].c);
 const TEMAS = {
   padrao: {
     fundo: '#060a13', destaque: '#3ddc97',
-    tipos: { nucleo: '#3ddc97', pasta: '#f5c84c', sistema: '#ff9a4d', nota: '#5ee6a8', skill: '#4ea8ff', tag: '#ff6fae', conversa: '#9b8cff', fantasma: '#5d6f86' },
-    fios: { foco: [61, 220, 151, 0.8], on: [70, 200, 150, 0.2], off: [70, 120, 170, 0.06] }, pulso: [180, 255, 220],
+    // cores vivas por tipo: roxo, âmbar, ciano, verde-limão, rosa e verde-água, com o verde do Jarvis no centro
+    tipos: { nucleo: '#3ddc97', pasta: '#A78BFA', sistema: '#FBBF24', nota: '#67E8F9', skill: '#A3E635', tag: '#F472B6', conversa: '#5EEAD4', fantasma: '#5d6f86' },
+    fios: { foco: [61, 220, 151, 0.8], on: [110, 175, 200, 0.34], off: [90, 130, 170, 0.07] }, pulso: [175, 235, 255],
   },
   // Oceano, Aurora e Lagoa: mesmo fundo preto do Padrão; só mudam as cores de destaque, do anel e do mapa.
   oceano: { fundo: '#060a13', destaque: '#4FC3F7',
@@ -164,8 +169,9 @@ void main(){
   float d=length(vUv);
   float aa=max(fwidth(d),0.0001)*1.2;
   float core=1.0-smoothstep(1.0-aa,1.0+aa,d);
-  float glow=(vGlow*0.22+uBrilho*0.3)*(1.0-smoothstep(0.9,2.35,d));
-  vec3 hi=mix(vCol,vec3(1.0),0.2*(1.0-smoothstep(0.0,0.95,length(vUv-vec2(-0.38,0.38)))));
+  float halo=d>1.0?exp(-(d-1.0)*2.4):1.0;
+  float glow=(vGlow*0.5+uBrilho*0.3)*halo*(1.0-smoothstep(2.05,2.45,d));
+  vec3 hi=mix(vCol,vec3(1.0),0.1*(1.0-smoothstep(0.0,0.95,length(vUv-vec2(-0.38,0.38)))));
   float a=core+glow*(1.0-core);
   vec3 rgb=(hi*core+vCol*glow*(1.0-core))/max(a,0.0001);
   float ring=vRing*(smoothstep(1.28-aa,1.28+aa,d)-smoothstep(1.48-aa,1.48+aa,d));
@@ -285,7 +291,10 @@ function areaLivre() {
 }
 function redimensionar() {
   W = Math.max(1, app.clientWidth); H = Math.max(1, app.clientHeight); DPR = window.devicePixelRatio || 1;
-  lab.width = Math.round(W * DPR); lab.height = Math.round(H * DPR);
+  // no 2D o mapa inteiro é desenhado neste canvas: em Alta ou mais, desenha com pelo menos 2x para ficar nítido
+  LPR = dim === '2d' && qualidade !== 'normal' ? Math.min(3, Math.max(2, DPR)) : DPR;
+  lab.width = Math.round(W * LPR); lab.height = Math.round(H * LPR);
+  montarCeu();
   const a = areaLivre();
   centroTela = { x: (a.x0 + a.x1) / 2 - W / 2, y: (a.y0 + a.y1) / 2 - H / 2 };
   if (!renderer) return;
@@ -516,10 +525,11 @@ function quadro(agora) {
   passo();
   if (dim === '2d' || !renderer) { mover2D(dt, agora); desenhar2D(agora); }
   else { moverCamera(dt, agora); encherBuffers(agora); renderer.render(malhaNos.userData.cena, camera); escreverNomes(); }
+  desenharCeu(agora);
   quadros++;
   if (agora - fpsT > 1000) {
     const fps = Math.round((quadros * 1000) / (agora - fpsT));
-    $('#qInfo').textContent = dim === '2d' || !renderer ? `2D · ${fps} fps` : `${NOME_Q[qualidade]} · ${UF.uRes.value.x}×${UF.uRes.value.y} · ${fps} fps`;
+    $('#qInfo').textContent = dim === '2d' || !renderer ? `2D · ${lab.width}×${lab.height} · ${fps} fps` : `${NOME_Q[qualidade]} · ${UF.uRes.value.x}×${UF.uRes.value.y} · ${fps} fps`;
     quadros = 0; fpsT = agora;
   }
 }
@@ -555,7 +565,7 @@ function moverCamera(dt, agora) {
 }
 const ordem = [];
 function encherBuffers(agora) {
-  const t = (agora - t0) / 1000, VM = camera.matrixWorldInverse.elements, temFoco = !!(foco || caminho);
+  const t = calmo.matches ? 0 : (agora - t0) / 1000, VM = camera.matrixWorldInverse.elements, temFoco = !!(foco || caminho);
   ordem.length = 0;
   for (const n of nodes) { if (!visivel(n)) continue; if (modoFoco && temFoco && !aceso(n)) continue; n._z = VM[2] * n.x + VM[6] * n.y + VM[10] * n.z + VM[14]; ordem.push(n); }
   ordem.sort((a, b) => a._z - b._z);
@@ -564,7 +574,7 @@ function encherBuffers(agora) {
     const fantasma = n.tipo === 'fantasma';
     u.aPos.array.set([n.x, n.y, n.z], i * 3); u.aCol.array.set(COR[n.tipo], i * 3); u.aSize.array[i] = raioMundo(n);
     u.aA.array[i] = (aceso(n) ? 1 : 0.12) * (fantasma ? 0.8 : 1);
-    u.aGlow.array[i] = grandeNo(n) || n === foco || n === sobre ? 1 : 0;
+    u.aGlow.array[i] = grandeNo(n) || n === foco || n === sobre ? 1 : 0.6;
     u.aRing.array[i] = n === foco || n === foco2 ? 1 : 0; i++;
   }
   malhaNos.geometry.instanceCount = i;
@@ -578,17 +588,17 @@ function encherBuffers(agora) {
     else if (on) { F.aC.array.set(FIO.on, j * 4); F.aW.array[j] = 1; }
     else { F.aC.array.set(FIO.off, j * 4); F.aW.array[j] = 1; }
     j++;
-    if (pulsos && on && (l.ph < 0.22 || temFoco)) {
-      const p = (t * 0.35 + l.ph * 7) % 1;
+    if (pulsos && on) {
+      const p = (t * 0.3 + l.ph * 7) % 1;
       P.aPos.array.set([a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, a.z + (b.z - a.z) * p], q * 3); P.aCol.array.set(PULSO, q * 3);
-      P.aSize.array[q] = 1.1; P.aA.array[q] = 0.9; P.aGlow.array[q] = 1; P.aRing.array[q] = 0; q++;
+      P.aSize.array[q] = temFoco ? 1.1 : 0.85; P.aA.array[q] = 0.85; P.aGlow.array[q] = 0.8; P.aRing.array[q] = 0; q++;
     }
   }
   malhaFios.geometry.instanceCount = j; malhaPulsos.geometry.instanceCount = q;
   for (const m of [malhaNos, malhaFios, malhaPulsos]) for (const k in m.userData) if (m.userData[k] && m.userData[k].isBufferAttribute) m.userData[k].needsUpdate = true;
 }
 function escreverNomes() {
-  lctx.setTransform(DPR, 0, 0, DPR, 0, 0); lctx.clearRect(0, 0, W, H);
+  lctx.setTransform(LPR, 0, 0, LPR, 0, 0); lctx.clearRect(0, 0, W, H);
   lctx.textAlign = 'center'; lctx.shadowColor = 'rgba(3,6,12,.95)'; lctx.shadowBlur = 4;
   const t = new V3(), temFoco = !!(foco || caminho), fa = modoVista === 'orbita' && !passeio ? esf.r * 0.85 : 170;
   for (let i = ordem.length - 1; i >= 0; i--) {
@@ -604,6 +614,81 @@ function escreverNomes() {
     lctx.fillText(n.nome, s.x, s.y + Math.min(s.r, 60) + 13);
   }
   lctx.globalAlpha = 1;
+}
+
+// ---------- céu de estrelas ----------
+// Duas camadas de estrelas pequenas (repetidas como padrão, então custa só um preenchimento por camada)
+// e algumas estrelas mais perto que piscam. Cada camada anda numa velocidade e acompanha a câmera um pouco.
+const CAMADAS = [
+  { tam: 420, dens: 1700, r: [0.3, 0.6], a: [0.16, 0.45], v: 2.4, p: 0.05 },
+  { tam: 640, dens: 5600, r: [0.55, 0.95], a: [0.3, 0.7], v: 5.5, p: 0.12 },
+];
+const COR_ESTRELA = ['#e8f0ff', '#e8f0ff', '#e8f0ff', '#d4e6ff', '#bde9ff', '#ffecc8'];
+const sortear = (a, b) => a + Math.random() * (b - a);
+function montarCeu() {
+  if (!cctx) return;
+  const r = Math.min(DPR, 2), chave = `${W}x${H}@${r}`;
+  if (chave === ceuTam) return;
+  ceuTam = chave; ceuUlt = '';
+  ceu.width = Math.round(W * r); ceu.height = Math.round(H * r); ceu._r = r;
+  ceuCamadas = CAMADAS.map((c) => {
+    const s = Math.round(c.tam * r), t = document.createElement('canvas'); t.width = t.height = s;
+    const g = t.getContext('2d'); if (!g) return null;
+    const n = Math.round((c.tam * c.tam) / c.dens);
+    for (let i = 0; i < n; i++) {
+      const rr = sortear(...c.r) * r, x = sortear(2, s - 2), y = sortear(2, s - 2);
+      g.globalAlpha = sortear(...c.a); g.fillStyle = COR_ESTRELA[(Math.random() * COR_ESTRELA.length) | 0];
+      if (rr < 0.9) g.fillRect(x - rr, y - rr, rr * 2, rr * 2); else { g.beginPath(); g.arc(x, y, rr, 0, 6.2832); g.fill(); }
+    }
+    return { ...c, s, pat: cctx.createPattern(t, 'repeat') };
+  }).filter((c) => c && c.pat);
+  const nb = Math.min(90, Math.round((W * H) / 24000));
+  ceuBrilhos = Array.from({ length: nb }, () => ({ x: Math.random(), y: Math.random(), r: sortear(0.7, 1.4), a: sortear(0.5, 0.95), f: sortear(0.5, 1.8), ph: Math.random() * 6.28, c: COR_ESTRELA[(Math.random() * COR_ESTRELA.length) | 0] }));
+}
+const modPos = (v, m) => ((v % m) + m) % m;
+function desenharCeu(agora) {
+  if (!cctx || !ceuCamadas.length) return;
+  const parado = calmo.matches, t = parado ? 0 : (agora - t0) / 1000, r = ceu._r || 1;
+  // quanto a câmera virou (3D) ou andou (2D), para as estrelas acompanharem em profundidades diferentes
+  let cx = 0, cy = 0;
+  if (dim === '2d' || !renderer) { cx = -v2.x * v2.k; cy = -v2.y * v2.k; }
+  else {
+    const e = camera.matrixWorld.elements, ang = Math.atan2(e[8], e[10]);
+    if (angAnt !== null) { let d = ang - angAnt; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; angAcum += d; }
+    angAnt = ang; cx = angAcum * 520; cy = Math.asin(limitar(-e[9], -1, 1)) * 520;
+  }
+  if (parado) { const k = `${cx | 0},${cy | 0},${ceuTam}`; if (k === ceuUlt) return; ceuUlt = k; }
+  const cw = ceu.width, ch = ceu.height;
+  cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalAlpha = 1; cctx.clearRect(0, 0, cw, ch);
+  for (const c of ceuCamadas) {
+    const sx = modPos((-t * c.v + cx * c.p) * r, c.s), sy = modPos((-t * c.v * 0.35 + cy * c.p) * r, c.s);
+    cctx.setTransform(1, 0, 0, 1, sx, sy); cctx.fillStyle = c.pat; cctx.fillRect(-sx, -sy, cw, ch);
+  }
+  // estrelas mais perto: andam mais rápido e piscam devagar
+  cctx.setTransform(r, 0, 0, r, 0, 0);
+  const ox = -t * 10 + cx * 0.22, oy = -t * 3.5 + cy * 0.22;
+  for (const b of ceuBrilhos) {
+    const x = modPos(b.x * (W + 40) + ox, W + 40) - 20, y = modPos(b.y * (H + 40) + oy, H + 40) - 20;
+    const a = b.a * (parado ? 1 : 0.6 + 0.4 * Math.sin(t * b.f + b.ph));
+    cctx.fillStyle = b.c;
+    cctx.globalAlpha = a * 0.16; cctx.beginPath(); cctx.arc(x, y, b.r * 2.6, 0, 6.2832); cctx.fill();
+    cctx.globalAlpha = a; cctx.beginPath(); cctx.arc(x, y, b.r, 0, 6.2832); cctx.fill();
+  }
+  cctx.globalAlpha = 1;
+}
+// halo de cada cor para o mapa 2D, desenhado uma vez e reaproveitado
+const halos = new Map();
+function halo2D(cor) {
+  let h = halos.get(cor); if (h) return h;
+  h = document.createElement('canvas'); h.width = h.height = 96;
+  const g = h.getContext('2d');
+  if (g) {
+    const [R, G, B] = hexRgb(cor).map((v) => Math.round(v * 255)), c = (a) => `rgba(${R},${G},${B},${a})`;
+    const gr = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+    gr.addColorStop(0, c(0.6)); gr.addColorStop(0.4, c(0.52)); gr.addColorStop(0.55, c(0.26)); gr.addColorStop(0.75, c(0.09)); gr.addColorStop(1, c(0));
+    g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
+  }
+  halos.set(cor, h); return h;
 }
 
 // ---------- mapa 2D (mais leve: canvas comum, sem WebGL) ----------
@@ -642,9 +727,9 @@ function pegar2D(px, py) {
   return melhor;
 }
 function desenhar2D(agora) {
-  const t = (agora - t0) / 1000, temFoco = !!(foco || caminho), k = v2.k, cx = meioX(), cy = meioY(), brilho = modos.reflexos;
+  const t = calmo.matches ? 0 : (agora - t0) / 1000, temFoco = !!(foco || caminho), k = v2.k, cx = meioX(), cy = meioY(), brilho = modos.reflexos;
   const X = (n) => (n.x - v2.x) * k + cx, Y = (n) => (n.y - v2.y) * k + cy;
-  lctx.setTransform(DPR, 0, 0, DPR, 0, 0); lctx.clearRect(0, 0, W, H);
+  lctx.setTransform(LPR, 0, 0, LPR, 0, 0); lctx.clearRect(0, 0, W, H);
   lctx.lineCap = 'round';
   // ligações, em três lotes (apagadas, normais e do foco)
   const lote = { off: [], on: [], foco: [] };
@@ -654,7 +739,7 @@ function desenhar2D(agora) {
     if (!on && modoFoco && temFoco) continue;
     (on && temFoco ? lote.foco : on ? lote.on : lote.off).push(l);
   }
-  for (const [nome, larg] of [['off', 1], ['on', 1], ['foco', 1.6]]) {
+  for (const [nome, larg] of [['off', 0.8], ['on', 1], ['foco', 1.6]]) {
     const arr = lote[nome]; if (!arr.length) continue;
     const c = FIO[nome]; lctx.strokeStyle = rgba(c, Math.min(1, c[3] * (brilho ? 1.8 : 1))); lctx.lineWidth = larg;
     if (brilho && nome !== 'off') { lctx.shadowColor = rgba(c, 0.9); lctx.shadowBlur = 6; } else lctx.shadowBlur = 0;
@@ -666,10 +751,10 @@ function desenhar2D(agora) {
   // pulsos andando pelas ligações
   if (pulsos) {
     lctx.fillStyle = rgba(PULSO, 0.9); lctx.beginPath();
+    const rp = temFoco ? 1.7 : 1.3;
     for (const l of temFoco ? lote.foco : lote.on) {
-      if (!(l.ph < 0.22 || temFoco)) continue;
-      const p = (t * 0.35 + l.ph * 7) % 1, x = X(l.s) + (X(l.t) - X(l.s)) * p, y = Y(l.s) + (Y(l.t) - Y(l.s)) * p;
-      lctx.moveTo(x + 1.7, y); lctx.arc(x, y, 1.7, 0, 6.2832);
+      const p = (t * 0.3 + l.ph * 7) % 1, x = X(l.s) + (X(l.t) - X(l.s)) * p, y = Y(l.s) + (Y(l.t) - Y(l.s)) * p;
+      lctx.moveTo(x + rp, y); lctx.arc(x, y, rp, 0, 6.2832);
     }
     lctx.fill();
   }
@@ -681,11 +766,12 @@ function desenhar2D(agora) {
     const x = X(n), y = Y(n), r = Math.max(1.6, raio(n) * escala);
     if (x < -r - 60 || x > W + r + 60 || y < -r - 60 || y > H + r + 60) continue;
     n._s = { x, y, r };
-    const c = TIPOS[n.tipo].c;
-    lctx.globalAlpha = (aceso(n) ? 1 : 0.12) * (n.tipo === 'fantasma' ? 0.8 : 1);
-    if (brilho || grandeNo(n) || n === foco || n === sobre) { lctx.shadowColor = c; lctx.shadowBlur = brilho ? 18 : 10; } else lctx.shadowBlur = 0;
-    lctx.fillStyle = c; lctx.beginPath(); lctx.arc(x, y, r, 0, 6.2832); lctx.fill();
-    if (n === foco || n === foco2) { lctx.shadowBlur = 0; lctx.strokeStyle = '#ffffff'; lctx.lineWidth = 1.6; lctx.beginPath(); lctx.arc(x, y, r * 1.38, 0, 6.2832); lctx.stroke(); }
+    const c = TIPOS[n.tipo].c, base = (aceso(n) ? 1 : 0.12) * (n.tipo === 'fantasma' ? 0.8 : 1);
+    // halo suave (imagem pronta, mais leve que sombra) e núcleo nítido por cima
+    const forte = grandeNo(n) || n === foco || n === sobre, h = r * (brilho ? 3 : 2.45);
+    lctx.globalAlpha = Math.min(1, base * (forte ? 1 : 0.75) * (brilho ? 1.3 : 1)); lctx.drawImage(halo2D(c), x - h, y - h, h * 2, h * 2);
+    lctx.globalAlpha = base; lctx.fillStyle = c; lctx.beginPath(); lctx.arc(x, y, r, 0, 6.2832); lctx.fill();
+    if (n === foco || n === foco2) { lctx.strokeStyle = '#ffffff'; lctx.lineWidth = 1.6; lctx.beginPath(); lctx.arc(x, y, r * 1.38, 0, 6.2832); lctx.stroke(); }
   }
   lctx.globalAlpha = 1;
   // nomes

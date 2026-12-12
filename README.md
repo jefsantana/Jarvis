@@ -29,7 +29,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 
 | | |
 |---|---|
-| 🧠 **Cérebro em 3D ou 2D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. O botão **Ver em 2D** troca por um mapa plano mais leve, bom para computador fraco ou celular, e o Jarvis lembra a escolha. O filtro mostra quantas notas há de cada tipo. |
+| 🧠 **Cérebro em 3D ou 2D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. O botão **Ver em 2D** troca por um mapa plano mais leve, bom para computador fraco ou celular, e o Jarvis lembra a escolha. O filtro mostra quantas notas há de cada tipo. Ao fundo, um céu de estrelas anda devagar e acompanha a câmera (fica parado se o sistema pedir menos movimento). |
 | 🗣️ **Conversa por voz** | Microfone do navegador, resposta falada com vozes neurais grátis da Microsoft e modo mãos livres com palavra de ativação ("Jarvis, o que tenho amanhã?"). |
 | 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. |
 | ⏰ **Lembretes e contas** | Entende datas faladas em português ("amanhã às 10", "dia 15", "daqui a 20 minutos"), avisa na hora e cria sozinho a conta do mês seguinte quando você paga a atual. |

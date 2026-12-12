@@ -1,6 +1,6 @@
 :root{
   /* Tema Padrão (verde). Cada tema só troca as variáveis abaixo. */
-  --bg:#060a13; --glow:#0c1626; --panel:rgba(14,22,36,.82); --line-rgb:120,170,220; --line:rgba(var(--line-rgb),.16);
+  --bg:#060a13; --glow:#0a1220; --panel:rgba(14,22,36,.82); --line-rgb:120,170,220; --line:rgba(var(--line-rgb),.16);
   --text:#dfe8f3; --muted:#8aa0b8; --amber:#f5c84c; --coral:#ff6a4d; --blue:#4ea8ff;
   --acc:#3ddc97; --acc-rgb:61,220,151; --acc-txt:#c9ffe6; --on-acc:#052;
   --ok:#3ddc97; --ok-rgb:61,220,151;
@@ -132,7 +132,7 @@ textarea.inp{resize:vertical;line-height:1.5}
 #tools{left:calc(var(--left) + (100% - var(--left) - 230px) / 2);top:12px;display:flex;gap:6px;padding:5px;border-radius:30px;transform:translateX(-50%)}
 .tb{border:1px solid var(--edge);background:var(--surf2);color:var(--text);font:600 12px Inter;padding:6px 12px;border-radius:20px;cursor:pointer}
 .tb:hover,.tb.on{border-color:var(--acc);color:var(--acc)}
-#lab{pointer-events:none}
+#lab,#ceu{pointer-events:none}
 #app.d2 #cv{opacity:0}
 #app.d2 #view,#app.d2 #flyPad,#app.d2 .so3d{display:none!important}
 #bDim{border-color:rgba(var(--det-rgb),.5)}
