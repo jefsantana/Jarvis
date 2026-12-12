@@ -13,6 +13,8 @@
 
 <sub>Ilustração da interface com um cérebro de exemplo.</sub>
 
+**Criado e desenvolvido por [@jefsantana](https://github.com/jefsantana).**
+
 </div>
 
 ---
@@ -168,3 +170,15 @@ npm test
 ## Atualizar
 
 Depois de `git pull`, rode `npm install` de novo antes do `npm start`, porque versões novas podem trazer bibliotecas novas.
+
+---
+
+<div align="center">
+
+## Autor
+
+O **Jarvis** foi idealizado, criado e desenvolvido por **[@jefsantana](https://github.com/jefsantana)**.
+
+Se usar, adaptar ou se inspirar neste projeto, dê os créditos e deixe uma ⭐ no repositório.
+
+</div>

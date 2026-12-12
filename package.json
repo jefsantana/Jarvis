@@ -2,6 +2,7 @@
   "name": "jarvis",
   "version": "1.0.0",
   "description": "Assistente pessoal local com cérebro em notas .md (compatível com Obsidian), mapa 3D, voz grátis e IA grátis do Gemini",
+  "author": "jefsantana (https://github.com/jefsantana)",
   "private": true,
   "type": "module",
   "main": "server.js",
