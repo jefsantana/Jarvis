@@ -3,22 +3,35 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { ROOT, ymd, dataPorExtenso, saudacao } from './lib/util.js';
+import { pathToFileURL } from 'node:url';
+import { ROOT, ymd, hm, dataPorExtenso, saudacao } from './lib/util.js';
 import * as vault from './lib/vault.js';
 import * as google from './lib/google.js';
 import * as cerebro from './lib/cerebro.js';
 import { getConfig, setConfig, PERSONALIDADES } from './lib/config.js';
 import { falar, listarVozes } from './lib/tts.js';
+import { criarHistorico } from './lib/historico.js';
+import { notaDaPesquisa } from './lib/fontes.js';
+import { aplicarCabecalhos, hostPermitido, origemPermitida, lerCorpo, criarLimite, erro } from './lib/seguranca.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const PIN = process.env.JARVIS_PIN || '';
 const PUBLIC = path.join(ROOT, 'public');
 const LOCAL = ['127.0.0.1', 'localhost', '::1'];
+const SO_LOCAL = LOCAL.includes(HOST);
+const historico = criarHistorico();
 
-if (!LOCAL.includes(HOST) && !PIN) {
-  console.error('\nPara abrir o Jarvis na rede (HOST=' + HOST + ') defina também JARVIS_PIN no .env, para ninguém mais entrar nas suas notas.\n');
-  process.exit(1);
+// Limites de uso por minuto, por aparelho. Evitam gastar a cota grátis da IA à toa e tentar PIN no chute.
+const LIMITES = {
+  ia: criarLimite({ max: Number(process.env.JARVIS_LIMITE_IA || 30), janelaMs: 60000 }),
+  web: criarLimite({ max: 10, janelaMs: 60000 }),
+  voz: criarLimite({ max: 90, janelaMs: 60000 }),
+  pin: criarLimite({ max: 8, janelaMs: 60000 }),
+};
+function limitar(tipo, req) {
+  const r = LIMITES[tipo](tipo + ':' + (req.socket.remoteAddress || '?'));
+  if (!r.ok) throw Object.assign(erro(429, `Muitos pedidos seguidos. Espere ${r.espera} segundos.`), { espera: r.espera });
 }
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
@@ -26,14 +39,6 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 function enviar(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
-}
-function lerCorpo(req) {
-  return new Promise((resolve, reject) => {
-    let tam = 0; const partes = [];
-    req.on('data', (c) => { tam += c.length; if (tam > 2e6) { reject(new Error('Conteúdo grande demais')); req.destroy(); } else partes.push(c); });
-    req.on('end', () => { try { resolve(partes.length ? JSON.parse(Buffer.concat(partes).toString('utf8')) : {}); } catch { reject(new Error('JSON inválido')); } });
-    req.on('error', reject);
-  });
 }
 function cookies(req) {
   return Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=').map(decodeURIComponent)).filter((p) => p[0]));
@@ -56,6 +61,7 @@ function estatico(req, res, url) {
     return fs.createReadStream(THREE_JS).pipe(res);
   }
   if (rel === '/') rel = '/index.html';
+  if (rel.includes('\0')) { res.writeHead(400); return res.end(); }
   const full = path.resolve(PUBLIC, '.' + rel);
   if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -123,16 +129,63 @@ rota('GET', '/api/hoje', async () => {
   }
   return r;
 });
-rota('POST', '/api/bomdia', async () => cerebro.bomDia(getConfig()));
+rota('POST', '/api/bomdia', async ({ req }) => { limitar('ia', req); return cerebro.bomDia(getConfig()); });
 
 // conversa e voz
-rota('POST', '/api/chat', async ({ corpo }) => {
+function conversaDe(corpo) {
+  if (!corpo.conversa) return null;
+  try { return historico.ler(String(corpo.conversa)); } catch { return null; }
+}
+rota('POST', '/api/chat', async ({ req, corpo }) => {
+  limitar('ia', req);
   const msg = String(corpo.mensagem || '').trim().slice(0, 4000);
-  if (!msg) throw Object.assign(new Error('Mensagem vazia'), { status: 400 });
+  if (!msg) throw erro(400, 'Mensagem vazia');
   const cfg = getConfig();
-  const r = await cerebro.conversar(msg, corpo.historico, cfg);
+  const conv = conversaDe(corpo);
+  // "perguntar sobre esta nota": a conversa guarda a nota, então reabrir continua focado nela
+  const nota = corpo.nota ? String(corpo.nota) : conv?.nota || null;
+  if (nota && vault.readNote(nota) == null) throw erro(404, 'Essa nota não existe mais.');
+  const anteriores = conv ? conv.mensagens.map((m) => ({ quem: m.quem, texto: m.texto })) : (Array.isArray(corpo.historico) ? corpo.historico : []);
+  const r = await cerebro.conversar(msg, anteriores, cfg, { nota });
   try { vault.logConversa(msg, r.texto, cfg.usuario, cfg.nome); } catch { /* não impede a resposta */ }
-  return r;
+  let conversa = null;
+  try {
+    const titulo = nota && !conv ? `Sobre ${nota.split('/').pop()}: ${msg}` : undefined;
+    conversa = historico.acrescentar(conv?.id, [{ quem: 'eu', texto: msg }, { quem: 'jarvis', texto: r.texto, fontes: r.fontes, partes: r.partes }], { titulo, nota }).id;
+  } catch { /* o histórico não impede a resposta */ }
+  return { ...r, conversa, notaFoco: nota };
+});
+
+// histórico de conversas (fica em data/conversas.json, só neste computador)
+rota('GET', '/api/conversas', () => historico.listar());
+rota('GET', '/api/conversas/:id', ({ p }) => historico.ler(p.id));
+rota('PATCH', '/api/conversas/:id', ({ p, corpo }) => historico.renomear(p.id, corpo.titulo));
+rota('DELETE', '/api/conversas/:id', ({ p }) => ({ ok: historico.apagar(p.id) }));
+rota('DELETE', '/api/conversas', () => ({ ok: true, apagadas: historico.apagarTodas() }));
+
+// pesquisa na web
+rota('POST', '/api/pesquisa', async ({ req, corpo }) => {
+  limitar('web', req);
+  const cfg = getConfig();
+  const r = await cerebro.pesquisarWeb(corpo.consulta, cfg);
+  let conversa = null;
+  try {
+    const conv = conversaDe(corpo);
+    conversa = historico.acrescentar(conv?.id, [{ quem: 'eu', texto: 'Pesquisa na web: ' + r.consulta }, { quem: 'jarvis', texto: r.texto, fontes: r.fontes, partes: r.partes, web: true }], { titulo: 'Pesquisa: ' + r.consulta }).id;
+  } catch { /* segue sem histórico */ }
+  return { ...r, conversa };
+});
+rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
+  const consulta = String(corpo.consulta || '').trim().slice(0, 500);
+  if (!consulta) throw erro(400, 'Falta o assunto da pesquisa');
+  const partes = (Array.isArray(corpo.partes) ? corpo.partes : []).slice(0, 60).map((x) => ({ texto: String(x?.texto || '').slice(0, 4000), fontes: (Array.isArray(x?.fontes) ? x.fontes : []).filter(Number.isInteger) }));
+  const fontes = (Array.isArray(corpo.fontes) ? corpo.fontes : []).slice(0, 12).map((f) => ({ titulo: String(f?.titulo || '').slice(0, 200), url: String(f?.url || '').slice(0, 2000) }));
+  const buscas = (Array.isArray(corpo.buscas) ? corpo.buscas : []).slice(0, 5).map((b) => String(b).slice(0, 200));
+  const titulo = vault.nomeLimpo(consulta).slice(0, 80);
+  let id = 'Pesquisas/' + titulo, i = 2;
+  while (vault.noteExists(id)) id = `Pesquisas/${titulo} ${i++}`;
+  vault.writeNote(id, notaDaPesquisa({ consulta, partes, fontes, buscas }, `${ymd()} ${hm()}`));
+  return { ok: true, id };
 });
 rota('GET', '/api/vozes', () => listarVozes());
 rota('GET', '/api/modelos', () => cerebro.listarModelos());
@@ -142,15 +195,18 @@ rota('POST', '/api/google/desconectar', async () => { await google.desconectar()
 
 async function tratarApi(req, res, url) {
   if (url.pathname === '/api/pin' && req.method === 'POST') {
-    const corpo = await lerCorpo(req);
-    const ok = !PIN || String(corpo.pin || '') === PIN;
+    limitar('pin', req);
+    const corpo = await lerCorpo(req, 4096);
+    const dado = Buffer.from(String(corpo.pin || '')), certo = Buffer.from(PIN);
+    const ok = !PIN || (dado.length === certo.length && crypto.timingSafeEqual(dado, certo));
     if (ok && PIN) res.setHeader('Set-Cookie', `jpin=${encodeURIComponent(PIN)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`);
     return enviar(res, ok ? 200 : 401, { ok });
   }
   if (!pinOk(req)) return enviar(res, 401, { erro: 'PIN necessário', pin: true });
 
   if (url.pathname === '/api/falar' && req.method === 'POST') {
-    const corpo = await lerCorpo(req);
+    limitar('voz', req);
+    const corpo = await lerCorpo(req, 64 * 1024);
     const cfg = getConfig();
     const audio = await falar(String(corpo.texto || ''), { voz: corpo.voz || cfg.voz, velocidade: corpo.velocidade ?? cfg.velocidade, tom: corpo.tom ?? cfg.tom });
     res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
@@ -173,35 +229,55 @@ async function tratarApi(req, res, url) {
     if (r.metodo !== req.method) continue;
     const m = url.pathname.match(r.re);
     if (!m) continue;
-    const p = Object.fromEntries(Object.entries(m.groups || {}).map(([k, v]) => [k, decodeURIComponent(v)]));
+    let p;
+    try { p = Object.fromEntries(Object.entries(m.groups || {}).map(([k, v]) => [k, decodeURIComponent(v)])); }
+    catch { throw erro(400, 'Endereço inválido'); }
     const corpo = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await lerCorpo(req) : {};
     return enviar(res, 200, await r.fn({ req, url, p, corpo }));
   }
   enviar(res, 404, { erro: 'Rota não encontrada' });
 }
 
-const servidor = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  try {
-    if (url.pathname.startsWith('/api/')) return await tratarApi(req, res, url);
-    if (req.method !== 'GET' && req.method !== 'HEAD') return enviar(res, 405, { erro: 'Método não permitido' });
-    return estatico(req, res, url);
-  } catch (e) {
-    if (!res.headersSent) enviar(res, e.status || 500, { erro: e.message || 'Erro inesperado' });
-    else res.end();
+/** Cria o servidor (os testes usam esta função sem abrir a porta 3000). */
+export function criarServidor({ soLocal = SO_LOCAL } = {}) {
+  return http.createServer(async (req, res) => {
+    aplicarCabecalhos(res);
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); } catch { return enviar(res, 400, { erro: 'Endereço inválido' }); }
+    try {
+      if (!hostPermitido(req.headers.host, soLocal)) return enviar(res, 403, { erro: 'Abra o Jarvis por http://localhost' });
+      if (!origemPermitida(req.method, req.headers.origin, req.headers.host)) return enviar(res, 403, { erro: 'Pedido de outro site recusado' });
+      if (url.pathname.startsWith('/api/')) return await tratarApi(req, res, url);
+      if (req.method !== 'GET' && req.method !== 'HEAD') return enviar(res, 405, { erro: 'Método não permitido' });
+      return estatico(req, res, url);
+    } catch (e) {
+      const status = e.status || 500;
+      if (status === 429 && e.espera) res.setHeader('Retry-After', String(e.espera));
+      if (status >= 500) console.error('  Erro:', e.message);
+      if (!res.headersSent) enviar(res, status, { erro: e.message || 'Erro inesperado' });
+      else res.end();
+    }
+  });
+}
+
+function iniciar() {
+  if (!SO_LOCAL && !PIN) {
+    console.error('\nPara abrir o Jarvis na rede (HOST=' + HOST + ') defina também JARVIS_PIN no .env, para ninguém mais entrar nas suas notas.\n');
+    process.exit(1);
   }
-});
+  // na primeira vez, cria a pasta de memória com as notas de exemplo de modelo-memoria/
+  vault.prepararMemoria();
+  criarServidor().listen(PORT, HOST, () => {
+    const cfg = getConfig();
+    console.log(`\n  ${cfg.nome} está no ar: http://localhost:${PORT}`);
+    console.log(`  Memória: ${vault.VAULT}`);
+    const ias = cerebro.resumoIAs(cfg);
+    console.log(`  IA: ${ias.length ? ias.map((x) => `${x.provedor} (${x.modelo})`).join(', depois ') : 'modo local, sem chave de IA no .env'}`);
+    console.log(`  Google: ${google.status().conectado ? 'conectado' : google.configurado() ? 'pronto para conectar em Configurações' : 'não configurado'}`);
+    if (HOST === '0.0.0.0') console.log('  Rede: abra http://IP-DO-COMPUTADOR:' + PORT + ' no celular (mesmo Wi-Fi) e digite o PIN.');
+    console.log('');
+  });
+}
 
-// na primeira vez, cria a pasta de memória com as notas de exemplo de modelo-memoria/
-vault.prepararMemoria();
-
-servidor.listen(PORT, HOST, () => {
-  const cfg = getConfig();
-  console.log(`\n  ${cfg.nome} está no ar: http://localhost:${PORT}`);
-  console.log(`  Memória: ${vault.VAULT}`);
-  const ias = cerebro.resumoIAs(cfg);
-  console.log(`  IA: ${ias.length ? ias.map((x) => `${x.provedor} (${x.modelo})`).join(', depois ') : 'modo local, sem chave de IA no .env'}`);
-  console.log(`  Google: ${google.status().conectado ? 'conectado' : google.configurado() ? 'pronto para conectar em Configurações' : 'não configurado'}`);
-  if (HOST === '0.0.0.0') console.log('  Rede: abra http://IP-DO-COMPUTADOR:' + PORT + ' no celular (mesmo Wi-Fi) e digite o PIN.');
-  console.log('');
-});
+// roda o servidor só quando chamado direto (npm start), não quando os testes importam este arquivo
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) iniciar();
