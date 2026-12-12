@@ -13,4 +13,4 @@ quando: quando eu disser bom dia ou pedir o resumo do dia
 5. Diga quantos e-mails não lidos há e cite os mais importantes.
 6. Termine com uma frase curta e animada.
 
-Veja também: [[Jef]]
+Veja também: [[Perfil]]

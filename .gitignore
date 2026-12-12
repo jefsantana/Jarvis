@@ -1,7 +1,7 @@
 node_modules/
 .env
 data/
-memoria/.lixeira/
+# Suas notas ficam fora do Git. O modelo inicial está em modelo-memoria/.
+memoria/
 .DS_Store
 *.log
-memoria/conversas/2*.md

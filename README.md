@@ -1,103 +1,170 @@
-# Jarvis
+<div align="center">
 
-Seu assistente pessoal que roda no seu computador. Ele conversa por texto ou voz, lembra das coisas em notas `.md` (as mesmas do Obsidian) e mostra tudo num mapa do cérebro.
+# J.A.R.V.I.S.
 
-Tudo aqui é gratuito: a IA é o Gemini (chave grátis do Google), a voz é a do Microsoft Edge (edge-tts) e a memória são arquivos no seu computador.
+**Um assistente pessoal que roda no seu computador, conversa por texto e por voz e guarda tudo o que sabe em notas `.md` que você pode ler e editar.**
 
-## Menus
+![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-3ddc97?logo=nodedotjs&logoColor=white)
+![Three.js](https://img.shields.io/badge/mapa%203D-Three.js-4ea8ff?logo=threedotjs&logoColor=white)
+![Gemini](https://img.shields.io/badge/IA-Gemini%20gr%C3%A1tis-f5c84c?logo=googlegemini&logoColor=white)
+![Obsidian](https://img.shields.io/badge/mem%C3%B3ria-compat%C3%ADvel%20com%20Obsidian-9b8cff?logo=obsidian&logoColor=white)
 
-- **Cérebro**: o mapa das suas notas em 3D. Cada ponto é uma nota e cada linha é um `[[link]]` ou uma `#etiqueta`. Toque num ponto para ver a nota; com Shift, toque em outro para ver o caminho entre os dois.
-  - **Girar**: arraste para girar, roda do mouse ou dois dedos para aproximar, botão direito arrasta o mapa.
-  - **Voar**: arraste para olhar em volta, W A S D para andar, Q e E para descer e subir, Shift acelera. No celular, use os botões Frente e Trás.
-  - **Passeio**: a câmera passa sozinha pelas pastas e acende as conexões pelo caminho.
-  - **Qualidade**: Normal, Alta, 4K ou 8K. 4K e 8K desenham a imagem com 3840 ou 7680 pontos de largura; ficam mais nítidos, mas pesam na placa de vídeo. Ao lado aparecem a resolução e os quadros por segundo.
-- **Hoje**: agenda do dia, e-mails não lidos, lembretes e contas que vencem. O botão "Ouvir o resumo do dia" faz o Jarvis falar tudo.
-- **Notas**: lista, busca e editor das notas. Dá para criar, salvar, ver no mapa, ouvir e apagar (vai para `memoria/.lixeira`).
-- **Lembretes**: com data, hora e repetição. Com a aba aberta, o Jarvis avisa na hora certa.
-- **Contas**: vencimentos e valores. Ao marcar uma conta mensal como paga, a do mês seguinte aparece sozinha.
-- **Skills**: receitas em `.md` que ensinam o Jarvis a fazer algo. Liga e desliga com um toque.
-- **Configurações**: nome, personalidade, humor, voz, velocidade, mãos livres com palavra de ativação, modelo da IA e a conexão com Gmail e Agenda.
+<img src="docs/tela-jarvis.png" alt="Tela do Jarvis: mapa 3D do cérebro no centro, painel lateral com inspetor e hubs, anel J.A.R.V.I.S. à direita e a conversa embaixo" width="100%">
 
-## Como rodar
+<sub>Ilustração da interface com um cérebro de exemplo.</sub>
 
-1. Instale o [Node.js](https://nodejs.org) versão 20 ou mais nova.
-2. Baixe este repositório e, dentro da pasta, rode:
-   ```
-   npm install
-   ```
-3. Copie o arquivo `.env.example` para `.env`.
-4. Rode:
-   ```
-   npm start
-   ```
-5. Abra http://localhost:3000 no Chrome ou no Edge.
+</div>
 
-Sem nenhuma chave, ele já funciona no **modo local**: entende "bom dia", "lembre-me de pagar a luz amanhã às 10" e "anota: comprar pilhas".
+---
 
-## Ligar a IA (grátis)
+## O que é
 
-1. Entre em https://aistudio.google.com/apikey com sua conta Google e crie uma chave.
-2. Cole no `.env`, em `GEMINI_API_KEY=`.
-3. Pare o Jarvis (Ctrl+C) e rode `npm start` de novo.
+O Jarvis é um "segundo cérebro" com voz. Cada coisa que você conta para ele vira uma nota em Markdown, e as notas ligadas entre si formam um mapa 3D que dá para girar, sobrevoar e explorar.
 
-O modelo padrão é o `gemini-3.5-flash-lite`, que tem o maior limite grátis. Em Configurações você pode trocar pelo `gemini-3.8-flash`, que é mais inteligente e tem limite menor.
+Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-mails (só leitura) e responde falando. Tudo roda em `localhost`, as notas ficam no seu disco e o projeto inteiro pode ser usado de graça.
 
-### IAs reserva (opcional)
+## Recursos
 
-Se você já tem chaves do Groq, do Mistral ou da OpenAI, cole no `.env` (`GROQ_API_KEY`, `MISTRAL_API_KEY`, `OPENAI_API_KEY`). O Jarvis tenta o Gemini primeiro e, se ele falhar, passa para a próxima da lista. No `GEMINI_API_KEY` dá para pôr mais de uma chave separada por vírgula.
+| | |
+|---|---|
+| 🧠 **Cérebro em 3D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. |
+| 🗣️ **Conversa por voz** | Microfone do navegador, resposta falada com vozes neurais grátis da Microsoft e modo mãos livres com palavra de ativação ("Jarvis, o que tenho amanhã?"). |
+| 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. |
+| ⏰ **Lembretes e contas** | Entende datas faladas em português ("amanhã às 10", "dia 15", "daqui a 20 minutos"), avisa na hora e cria sozinho a conta do mês seguinte quando você paga a atual. |
+| ⚡ **Skills** | Receitas em `.md` que ensinam o Jarvis a fazer algo, como o resumo de "bom dia". Liga e desliga com um toque. |
+| 🤖 **IA com reservas** | Gemini primeiro e, se ele falhar, Groq, Mistral ou OpenAI. O quadro **IA EM USO** mostra quem respondeu. Sem nenhuma chave, ele funciona no modo local. |
+| 📅 **Gmail e Agenda** | Lê os compromissos do dia e os e-mails não lidos. Nunca envia, apaga ou muda nada. |
+| 📱 **Celular** | Abre pela rede Wi-Fi de casa, protegido por PIN. |
 
-Embaixo do anel, o quadrinho **IA EM USO** mostra qual IA e qual modelo responderam a última mensagem. Fica amarelo quando quem respondeu foi uma reserva.
+## Como funciona
 
-O `.env` nunca vai para o GitHub (está no `.gitignore`). Não cole chaves em nenhum outro arquivo.
+```mermaid
+flowchart LR
+    U([Você]) -- texto ou voz --> W[Navegador<br/>public/]
+    W -- /api --> S[server.js<br/>Node.js sem framework]
+    S --> C[lib/cerebro.js<br/>monta o contexto e chama a IA]
+    C --> IA[(Gemini<br/>Groq · Mistral · OpenAI)]
+    C -- ferramentas --> V[lib/vault.js<br/>notas .md]
+    V --> M[(memoria/<br/>seu cérebro)]
+    S --> T[lib/tts.js<br/>voz edge-tts]
+    S --> G[lib/google.js<br/>Gmail e Agenda]
+    W -- grafo --> MAPA[Mapa 3D<br/>Three.js]
+```
 
-## Ligar Gmail e Agenda (grátis, só leitura)
+1. Você fala ou digita. O reconhecimento de voz é o do próprio Chrome ou Edge.
+2. O `cerebro.js` junta o que importa para a pergunta: a nota **Perfil**, as skills ativas, os lembretes e contas próximos e as notas mais parecidas com a pergunta.
+3. A IA responde e pode usar ferramentas: `criar_lembrete`, `criar_conta`, `criar_nota`, `acrescentar_na_nota`, `buscar_notas`, `ler_nota`, `ler_agenda` e `ler_emails`.
+4. O que ela salva vira texto nas notas, e o mapa se atualiza.
+5. A resposta é lida em voz alta pelo `tts.js`. Sem internet, o navegador usa a voz dele.
 
-O Jarvis só **lê** a agenda e os e-mails. Ele não envia, não apaga e não muda nada.
+O servidor não usa framework: é Node.js puro, com duas dependências (`msedge-tts` para a voz e `three` para o mapa).
 
-1. Abra https://console.cloud.google.com e crie um projeto (por exemplo, "Jarvis").
+## Começando
+
+Você precisa do [Node.js](https://nodejs.org) 20 ou mais novo. Clone este repositório (botão **Code** aqui no GitHub) e, dentro da pasta:
+
+```bash
+npm install
+cp .env.example .env
+npm start
+```
+
+Abra **http://localhost:3000** no Chrome ou no Edge.
+
+Na primeira vez, o Jarvis cria a pasta `memoria/` com notas de exemplo (copiadas de `modelo-memoria/`). Depois:
+
+1. Abra **Configurações** e diga como ele deve te chamar.
+2. Edite a nota **Perfil** com o que ele precisa saber sobre você. Ele lê essa nota em toda conversa.
+
+Sem nenhuma chave, ele já entende "bom dia", "lembre-me de pagar a luz amanhã às 10" e "anota: comprar pilhas".
+
+## Configuração
+
+Tudo fica no `.env`, que nunca vai para o Git.
+
+| Variável | Para que serve |
+|---|---|
+| `GEMINI_API_KEY` | Chave grátis do [Google AI Studio](https://aistudio.google.com/apikey). Pode ter mais de uma, separadas por vírgula. |
+| `GROQ_API_KEY`, `MISTRAL_API_KEY`, `OPENAI_API_KEY` | IAs reserva, opcionais. Os `*_MODEL` escolhem o modelo; vazio usa o padrão. |
+| `PORT`, `HOST` | Porta e endereço. `127.0.0.1` deixa o Jarvis só neste computador. |
+| `JARVIS_PIN` | PIN pedido quando você abre o Jarvis pela rede. |
+| `JARVIS_MEMORIA` | Pasta das notas. Pode apontar para um cofre do Obsidian que você já tem. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciais OAuth para ler Gmail e Agenda. |
+
+O modelo do Gemini é escolhido em Configurações. O padrão, `gemini-3.5-flash-lite`, é o de maior limite grátis.
+
+<details>
+<summary><b>Ligar Gmail e Agenda (grátis, só leitura)</b></summary>
+
+1. Abra o [Google Cloud Console](https://console.cloud.google.com) e crie um projeto.
 2. Em "APIs e serviços" > "Biblioteca", ative a **Gmail API** e a **Google Calendar API**.
-3. Em "Tela de consentimento OAuth", escolha **Externo**, preencha o nome do app e o seu e-mail, e em "Usuários de teste" adicione o seu próprio e-mail.
-4. Em "Credenciais" > "Criar credenciais" > "ID do cliente OAuth", escolha **Aplicativo da Web** e adicione este URI de redirecionamento autorizado:
+3. Em "Tela de consentimento OAuth", escolha **Externo**, preencha o nome do app e, em "Usuários de teste", adicione o seu e-mail.
+4. Em "Credenciais" > "Criar credenciais" > "ID do cliente OAuth", escolha **Aplicativo da Web** e adicione este URI de redirecionamento:
    ```
    http://localhost:3000/api/google/callback
    ```
-5. Copie o ID do cliente e a chave secreta para o `.env` (`GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`) e reinicie.
+5. Copie o ID e a chave secreta para o `.env` e reinicie.
 6. No Jarvis, vá em Configurações e toque em **Conectar Gmail e Agenda**.
 
-Enquanto o app estiver em modo de teste no Google, a conexão pode expirar a cada 7 dias. Quando isso acontecer, é só tocar em Conectar de novo.
+Enquanto o app estiver em modo de teste no Google, a conexão pode expirar a cada 7 dias. É só tocar em Conectar de novo.
 
-## Voz
+</details>
 
-- A voz vem do edge-tts e precisa de internet. Sem internet, o Jarvis usa a voz do próprio navegador.
-- O microfone usa o reconhecimento de voz do Chrome ou do Edge.
-- **Mãos livres**: o Jarvis fica ouvindo e responde quando você diz a palavra de ativação ("Jarvis, o que tenho amanhã?"). Dizer o nome enquanto ele fala interrompe a fala.
-
-## Usar no celular
+<details>
+<summary><b>Usar no celular</b></summary>
 
 Na mesma rede Wi-Fi, coloque no `.env`:
+
 ```
 HOST=0.0.0.0
 JARVIS_PIN=um-pin-seu
 ```
-Reinicie e abra `http://IP-DO-COMPUTADOR:3000` no celular. Ele pede o PIN. Pelo celular o microfone não funciona sem https, então use por texto.
 
-## Onde ficam as coisas
+Reinicie e abra `http://IP-DO-COMPUTADOR:3000` no celular. Sem https o navegador bloqueia o microfone, então pelo celular use o texto.
 
-- `memoria/`: suas notas. Abra essa pasta no Obsidian como cofre, ou aponte `JARVIS_MEMORIA` no `.env` para um cofre que você já tem.
-- `memoria/Jef.md`: seu perfil. O Jarvis lê em toda conversa.
-- `memoria/Lembretes.md` e `memoria/Contas.md`: as listas, uma linha por item, no formato `- [ ] AAAA-MM-DD HH:MM | texto | repetir: mensal`.
-- `memoria/skills/`: as skills.
-- `memoria/conversas/`: registro diário das conversas. Esses arquivos não vão para o GitHub.
-- `data/`: configurações e a conexão do Google. Não vai para o GitHub.
+</details>
 
-Atenção: as notas em `memoria/` vão para o GitHub quando você faz commit. Se o repositório for público, qualquer pessoa pode ler. Para guardar notas pessoais, deixe o repositório privado ou aponte `JARVIS_MEMORIA` no `.env` para uma pasta fora do projeto.
+<details>
+<summary><b>Controles do mapa 3D</b></summary>
 
-## Atualizar
+- **Girar**: arraste para girar, roda do mouse ou dois dedos para aproximar, botão direito arrasta o mapa.
+- **Voar**: arraste para olhar, W A S D para andar, Q e E para descer e subir, Shift acelera. No celular, use os botões Frente e Trás.
+- **Passeio**: a câmera passa sozinha pelas pastas e acende as conexões pelo caminho.
+- **Qualidade**: Normal, Alta, 4K ou 8K, com a resolução e os quadros por segundo ao lado.
+- Toque num ponto para ver a nota. Com Shift, toque em outro para ver o caminho entre os dois.
 
-Depois de `git pull`, rode `npm install` de novo antes do `npm start`, porque novas versões podem trazer bibliotecas novas (o mapa 3D usa o Three.js).
+</details>
+
+## Estrutura
+
+```
+jarvis/
+├── server.js            servidor HTTP e rotas /api
+├── lib/
+│   ├── cerebro.js       contexto, IA com reservas, ferramentas e modo local
+│   ├── vault.js         notas .md, mapa, lembretes, contas e skills
+│   ├── tts.js           voz com edge-tts
+│   ├── google.js        Gmail e Agenda (somente leitura)
+│   ├── config.js        configurações salvas em data/config.json
+│   └── util.js          datas em português e utilidades
+├── public/              interface (HTML, CSS e JavaScript puros)
+├── modelo-memoria/      notas de exemplo copiadas na primeira vez
+├── docs/                imagens do README
+└── test/                testes (node --test)
+```
+
+## Privacidade
+
+- Suas notas ficam em `memoria/`, que está no `.gitignore`. Nada do que você escreve vai para o GitHub.
+- Chaves ficam só no `.env`, que também está no `.gitignore`.
+- O Google é acessado só para leitura. A cada pergunta, a IA recebe a nota Perfil, as skills ativas, os lembretes e contas próximos e as notas parecidas com a pergunta, e não a pasta inteira.
 
 ## Testes
 
-```
+```bash
 npm test
 ```
+
+## Atualizar
+
+Depois de `git pull`, rode `npm install` de novo antes do `npm start`, porque versões novas podem trazer bibliotecas novas.

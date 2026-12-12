@@ -6,4 +6,4 @@
 - Sábado: [[Lista de mercado]]
 - Domingo: descanso
 
-Ligado a [[Jef]]
+Ligado a [[Perfil]]

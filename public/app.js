@@ -1146,7 +1146,7 @@ $$('[data-cfg]').forEach((el) => {
 });
 $('#bTestarVoz').onclick = () => {
   const ant = CFG.vozAtiva; CFG.vozAtiva = true;
-  falar(`Olá, ${CFG.usuario}. Eu sou o ${CFG.nome}, e esta é a minha voz.`).finally(() => { CFG.vozAtiva = ant; });
+  falar(`Olá${CFG.usuario ? `, ${CFG.usuario}` : ''}. Eu sou o ${CFG.nome}, e esta é a minha voz.`).finally(() => { CFG.vozAtiva = ant; });
 };
 
 // ============================================================
@@ -1162,8 +1162,8 @@ async function iniciar() {
   const u = new URLSearchParams(location.search);
   if (u.get('google')) { toast(u.get('google'), 5000); history.replaceState(null, '', '/'); abrirView('config', true); }
   bolha(CFG.nome, ESTADO.temChave
-    ? `${saudacaoAgora()}, ${CFG.usuario}. Seu cérebro tem ${nodes.filter((n) => n.nota).length} notas. Pergunte algo ou diga "bom dia".`
-    : `${saudacaoAgora()}, ${CFG.usuario}. Estou no modo local: entendo "bom dia", "lembre-me de..." e "anota: ...". Coloque a chave grátis do Gemini para conversar de verdade.`);
+    ? `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Seu cérebro tem ${nodes.filter((n) => n.nota).length} notas. Pergunte algo ou diga "bom dia".`
+    : `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Estou no modo local: entendo "bom dia", "lembre-me de..." e "anota: ...". Coloque a chave grátis do Gemini para conversar de verdade.`);
   atualizarEscuta();
   atualizarBotaoAvisos();
   checarLembretes();

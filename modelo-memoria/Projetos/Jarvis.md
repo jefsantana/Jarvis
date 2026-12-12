@@ -7,4 +7,4 @@ Assistente pessoal com cérebro em notas .md, voz grátis (edge-tts) e IA gráti
 ## Próximos passos
 - [ ] Colocar a chave do Gemini no .env
 - [ ] Conectar Gmail e Agenda em Configurações
-- [ ] Escrever meu perfil na nota [[Jef]]
+- [ ] Escrever meu perfil na nota [[Perfil]]

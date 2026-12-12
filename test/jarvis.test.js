@@ -61,4 +61,24 @@ test('notas: links viram ligações no mapa e nomes perigosos são recusados', (
   assert.throws(() => vault.writeNote('../../fora', 'x'));
 });
 
+test('primeira vez: copia as notas de exemplo e nunca mexe numa pasta que já tem notas', () => {
+  const vazia = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-vazia-'));
+  assert.equal(vault.prepararMemoria(vazia), true);
+  assert.ok(fs.existsSync(path.join(vazia, 'Perfil.md')));
+  assert.ok(fs.existsSync(path.join(vazia, 'skills', 'Bom dia.md')));
+  const cheia = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-cheia-'));
+  fs.writeFileSync(path.join(cheia, 'Minha nota.md'), '# Minha nota\n');
+  assert.equal(vault.prepararMemoria(cheia), false);
+  assert.deepEqual(fs.readdirSync(cheia), ['Minha nota.md']);
+  fs.rmSync(vazia, { recursive: true, force: true });
+  fs.rmSync(cheia, { recursive: true, force: true });
+});
+
+test('a nota Perfil é o centro do mapa', () => {
+  vault.writeNote('Perfil', '# Perfil\n\nVer [[Casa]]');
+  const g = vault.graph();
+  assert.equal(g.nodes.find((n) => n.id === 'n:Perfil').tipo, 'nucleo');
+  assert.equal(vault.perfil('').id, 'Perfil');
+});
+
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

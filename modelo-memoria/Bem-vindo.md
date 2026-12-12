@@ -6,4 +6,4 @@ Use #etiquetas para agrupar assuntos, como #ideia ou #casa.
 
 Esta pasta pode ser aberta no Obsidian como um cofre. Tudo que você mudar lá aparece no Jarvis, e vice-versa.
 
-Veja também: [[Jef]], [[Caixa de entrada]]
+Veja também: [[Perfil]], [[Caixa de entrada]]

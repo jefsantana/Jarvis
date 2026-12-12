@@ -78,7 +78,7 @@ rota('GET', '/api/config', () => getConfig());
 rota('PUT', '/api/config', ({ corpo }) => setConfig(corpo));
 
 // mapa e notas
-rota('GET', '/api/grafo', () => vault.graph());
+rota('GET', '/api/grafo', () => vault.graph(getConfig().usuario));
 rota('GET', '/api/notas', () => vault.listNotes());
 rota('GET', '/api/notas/:id', ({ p }) => {
   const conteudo = vault.readNote(p.id);
@@ -114,7 +114,7 @@ rota('PATCH', '/api/skills/:id', ({ p, corpo }) => { vault.setSkillActive(p.id, 
 rota('GET', '/api/hoje', async () => {
   const cfg = getConfig();
   const g = google.status();
-  const r = { data: ymd(), extenso: dataPorExtenso(), saudacao: `${saudacao()}, ${cfg.usuario}`, ...vault.resumoListas(new Date(), cfg.diasContas), google: g, eventos: null, emails: null, erros: [] };
+  const r = { data: ymd(), extenso: dataPorExtenso(), saudacao: `${saudacao()}${cfg.usuario ? `, ${cfg.usuario}` : ''}`, ...vault.resumoListas(new Date(), cfg.diasContas), google: g, eventos: null, emails: null, erros: [] };
   if (g.conectado) {
     await Promise.all([
       google.eventos(1).then((e) => { r.eventos = e; }).catch((e) => r.erros.push(e.message)),
@@ -192,8 +192,8 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
-// cria a pasta de memória com as notas iniciais, se ainda não existir
-if (!fs.existsSync(vault.VAULT)) fs.mkdirSync(vault.VAULT, { recursive: true });
+// na primeira vez, cria a pasta de memória com as notas de exemplo de modelo-memoria/
+vault.prepararMemoria();
 
 servidor.listen(PORT, HOST, () => {
   const cfg = getConfig();
