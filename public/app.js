@@ -79,28 +79,195 @@ const TIPOS = {
   conversa: { n: 'Conversas', c: '#9b8cff', r: 3.6 },
   fantasma: { n: 'Ainda sem nota', c: '#5d6f86', r: 3.2 },
 };
-const cv = $('#cv'), ctx = cv.getContext('2d');
-let W = 0, H = 0, DPR = 1;
+// O mapa é desenhado em 3D com o Three.js (servido pelo próprio Jarvis em /vendor).
+// Pontos e fios são desenhados com shaders próprios, para ficarem iguais ao visual 2D aprovado.
+const cv = $('#cv'), lab = $('#lab'), lctx = lab.getContext('2d');
+let W = 1, H = 1, DPR = 1, PR = 1;
 let nodes = [], links = [], porId = new Map();
-let cam = { x: 0, y: 0, k: 0.9 }, voo = null;
 let foco = null, foco2 = null, caminho = null, alpha = 1, modoFoco = false, pulsos = true;
-let rep = 100, dist = 38, mostrarNomes = true;
+let rep = 100, dist = 38, mostrarNomes = true, girarSozinho = true;
 const escondidos = new Set(['conversa']);
+const guardado = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let qualidade = guardado.get('jarvis.qualidade3d') || 'alta', modoVista = 'orbita';
+let THREE = null, renderer = null, camera = null, alvo = null, malhaNos, malhaPulsos, malhaFios, UN, UF, V3, tmp = null;
+let maxBuf = { w: 8192, h: 8192 }, raioMapa = 400, centroTela = { x: 0, y: 0 };
+const esf = { r: 900, th: 0.55, ph: 1.2 };
+let yaw = 0, pitch = 0, tw = null, passeio = null, sobre = null, ultimoToque = 0, mexeuCamera = false;
+const teclas = new Set(); let padF = false, padT = false;
+const COR = {}; for (const k in TIPOS) COR[k] = [1, 3, 5].map((i) => parseInt(TIPOS[k].c.slice(i, i + 2), 16) / 255);
+const grandeNo = (n) => n.tipo === 'nucleo' || n.tipo === 'pasta' || n.tipo === 'sistema';
+const visivel = (n) => !escondidos.has(n.tipo);
+const raio = (n) => TIPOS[n.tipo].r + Math.min(7, Math.sqrt(n.deg) * 0.7);
+const raioMundo = (n) => raio(n) * 1.5;
+function aceso(n) { if (caminho) return caminho.has(n); if (!foco) return true; return n === foco || foco.nb.includes(n); }
+const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
+const NOS_VS = `
+attribute vec3 aPos;attribute vec3 aCol;attribute float aSize;attribute float aA;attribute float aGlow;attribute float aRing;
+uniform float uFogA;uniform float uFogB;
+varying vec2 vUv;varying vec3 vCol;varying float vA;varying float vGlow;varying float vRing;
+void main(){
+  vec4 mv=modelViewMatrix*vec4(aPos,1.0);
+  float dist=-mv.z;
+  float fog=clamp(1.0-(dist-uFogA)/uFogB,0.22,1.0);
+  float nearF=smoothstep(2.0,12.0,dist);
+  float q=aGlow>0.0?2.5:1.6;
+  mv.xy+=position.xy*aSize*q;
+  vUv=position.xy*q;
+  vCol=aCol;vA=aA*fog*nearF;vGlow=aGlow;vRing=aRing;
+  gl_Position=projectionMatrix*mv;
+}`;
+const NOS_FS = `
+varying vec2 vUv;varying vec3 vCol;varying float vA;varying float vGlow;varying float vRing;
+void main(){
+  float d=length(vUv);
+  float aa=max(fwidth(d),0.0001)*1.2;
+  float core=1.0-smoothstep(1.0-aa,1.0+aa,d);
+  float glow=vGlow*0.22*(1.0-smoothstep(0.9,2.35,d));
+  vec3 hi=mix(vCol,vec3(1.0),0.2*(1.0-smoothstep(0.0,0.95,length(vUv-vec2(-0.38,0.38)))));
+  float a=core+glow*(1.0-core);
+  vec3 rgb=(hi*core+vCol*glow*(1.0-core))/max(a,0.0001);
+  float ring=vRing*(smoothstep(1.28-aa,1.28+aa,d)-smoothstep(1.48-aa,1.48+aa,d));
+  rgb=mix(rgb,vec3(1.0),ring);a=max(a,ring);
+  a*=vA;
+  if(a<0.004)discard;
+  gl_FragColor=vec4(rgb,a);
+}`;
+const FIOS_VS = `
+attribute vec3 aA;attribute vec3 aB;attribute vec4 aC;attribute float aW;
+uniform vec2 uRes;uniform float uPR;uniform float uNear;uniform float uFogA;uniform float uFogB;
+varying vec4 vC;varying float vPx;varying float vHalf;
+void main(){
+  vec4 a=modelViewMatrix*vec4(aA,1.0);
+  vec4 b=modelViewMatrix*vec4(aB,1.0);
+  vC=vec4(0.0);vPx=0.0;vHalf=1.0;
+  if(a.z>-uNear&&b.z>-uNear){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+  if(a.z>-uNear){a=mix(a,b,(a.z+uNear)/(a.z-b.z));}
+  else if(b.z>-uNear){b=mix(b,a,(b.z+uNear)/(b.z-a.z));}
+  vec4 ca=projectionMatrix*a;vec4 cb=projectionMatrix*b;
+  vec2 sa=ca.xy/ca.w*uRes*0.5;vec2 sb=cb.xy/cb.w*uRes*0.5;
+  vec2 dir=sb-sa;float L=length(dir);
+  dir=L>0.00001?dir/L:vec2(1.0,0.0);
+  vec2 nrm=vec2(-dir.y,dir.x);
+  bool first=position.x<0.5;
+  vec4 c=first?ca:cb;
+  float core=max(aW*uPR,1.0);
+  float w=core+3.0;
+  c.xy+=nrm*position.y*w/uRes*c.w;
+  float dist=-(first?a.z:b.z);
+  float fog=clamp(1.0-(dist-uFogA)/uFogB,0.22,1.0);
+  vC=vec4(aC.rgb,aC.a*fog*min(aW*uPR,1.0));
+  vPx=position.y*w*0.5;vHalf=core*0.5;
+  gl_Position=c;
+}`;
+const FIOS_FS = `
+varying vec4 vC;varying float vPx;varying float vHalf;
+void main(){
+  float a=vC.a*(1.0-smoothstep(vHalf-0.5,vHalf+0.8,abs(vPx)));
+  if(a<0.003)discard;
+  gl_FragColor=vec4(vC.rgb,a);
+}`;
+
+import('/vendor/three.module.js')
+  .catch(() => import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'))
+  .then((m) => { THREE = m; iniciarMapa(); })
+  .catch(() => toast('Não consegui carregar o mapa 3D. Rode npm install e reinicie o Jarvis.', 8000));
+
+function iniciarMapa() {
+  V3 = THREE.Vector3; alvo = new V3(); tmp = new V3();
+  try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, depth: false, stencil: false, powerPreference: 'high-performance' }); }
+  catch { renderer = null; toast('Seu navegador não liberou o 3D (WebGL). Ative a aceleração de hardware.', 8000); return; }
+  renderer.setClearColor(0x000000, 0);
+  const gl = renderer.getContext();
+  const dims = gl.getParameter(gl.MAX_VIEWPORT_DIMS) || [8192, 8192], rb = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 8192;
+  maxBuf = { w: Math.min(dims[0], rb), h: Math.min(dims[1], rb) };
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (qualidade === '4k' || qualidade === '8k') { mudarQualidade('alta'); toast('A placa de vídeo não aguentou essa resolução. Voltei para Alta.'); } });
+  camera = new THREE.PerspectiveCamera(55, 1, 1, 9000);
+  const quad = (xs) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(xs, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+  const mat = (vs, fs, u) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u, transparent: true, depthTest: false, depthWrite: false });
+  UF = { uRes: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 }, uNear: { value: 1.5 }, uFogA: { value: 500 }, uFogB: { value: 700 } };
+  UN = { uFogA: { value: 500 }, uFogB: { value: 700 } };
+  malhaFios = new THREE.Mesh(quad([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), mat(FIOS_VS, FIOS_FS, UF));
+  malhaPulsos = new THREE.Mesh(quad([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), mat(NOS_VS, NOS_FS, UN));
+  malhaNos = new THREE.Mesh(quad([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), mat(NOS_VS, NOS_FS, UN));
+  malhaFios.renderOrder = 0; malhaPulsos.renderOrder = 1; malhaNos.renderOrder = 2;
+  const cena = new THREE.Scene();
+  for (const m of [malhaFios, malhaPulsos, malhaNos]) { m.frustumCulled = false; m.geometry.instanceCount = 0; m.userData = {}; cena.add(m); }
+  malhaNos.userData.cena = cena;
+  prepararBuffers();
+  redimensionar();
+  if ('ResizeObserver' in window) new ResizeObserver(() => redimensionar()).observe(app);
+  const c = centro(); raioMapa = espalhamento(c); esf.r = raioMapa * 2.6; alvo.copy(c); aplicarOrbita();
+  $$('.qb').forEach((b) => b.classList.toggle('on', b.dataset.q === qualidade));
+  requestAnimationFrame(quadro);
+}
+// cria (ou aumenta) os buffers quando o número de notas muda
+function prepararBuffers() {
+  if (!renderer) return;
+  const garantir = (malha, campos, n) => {
+    const u = malha.userData;
+    if (u.cap >= n) return;
+    const cap = Math.max(64, Math.ceil(n * 1.5));
+    for (const [nome, tam] of campos) {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * tam), tam); a.setUsage(THREE.DynamicDrawUsage);
+      malha.geometry.setAttribute(nome, a); u[nome] = a;
+    }
+    u.cap = cap;
+  };
+  const pontos = [['aPos', 3], ['aCol', 3], ['aSize', 1], ['aA', 1], ['aGlow', 1], ['aRing', 1]];
+  garantir(malhaNos, pontos, nodes.length);
+  garantir(malhaPulsos, pontos, links.length);
+  garantir(malhaFios, [['aA', 3], ['aB', 3], ['aC', 4], ['aW', 1]], links.length);
+}
+
+// ---------- tamanho, qualidade e área livre da tela ----------
+const NOME_Q = { normal: 'Normal', alta: 'Alta', '4k': '4K', '8k': '8K' };
+function pixelDesejado() {
+  const d = window.devicePixelRatio || 1;
+  if (qualidade === 'normal') return Math.min(d, 1.5);
+  if (qualidade === 'alta') return Math.max(2, Math.min(d, 3));
+  if (qualidade === '4k') return Math.max(d, 3840 / W);
+  return Math.max(d, 7680 / W);
+}
+function areaLivre() {
+  const r = app.getBoundingClientRect();
+  if (isMobile()) return { x0: 0, x1: r.width, y0: 60, y1: r.height - 230 };
+  const side = $('#side'), esq = app.classList.contains('sideclosed') ? $('#rail').getBoundingClientRect().right : side.getBoundingClientRect().right;
+  const dir = r.width - ($('#hud').offsetWidth + 40);
+  return { x0: esq + 10, x1: dir, y0: 60, y1: r.height - 190 };
+}
 function redimensionar() {
-  W = app.clientWidth; H = app.clientHeight; DPR = window.devicePixelRatio || 1;
-  cv.width = W * DPR; cv.height = H * DPR;
+  W = Math.max(1, app.clientWidth); H = Math.max(1, app.clientHeight); DPR = window.devicePixelRatio || 1;
+  lab.width = Math.round(W * DPR); lab.height = Math.round(H * DPR);
+  if (!renderer) return;
+  PR = Math.min(pixelDesejado(), maxBuf.w / W, maxBuf.h / H, 8);
+  renderer.setPixelRatio(PR); renderer.setSize(W, H, false);
+  const a = areaLivre();
+  centroTela = { x: (a.x0 + a.x1) / 2 - W / 2, y: (a.y0 + a.y1) / 2 - H / 2 };
+  camera.aspect = W / H;
+  camera.setViewOffset(W, H, -centroTela.x, -centroTela.y, W, H);
+  camera.updateProjectionMatrix();
+  UF.uRes.value.set(Math.round(W * PR), Math.round(H * PR)); UF.uPR.value = PR;
+  $('#qInfo').textContent = NOME_Q[qualidade] + ' · ' + UF.uRes.value.x + '×' + UF.uRes.value.y;
 }
 window.addEventListener('resize', redimensionar);
-redimensionar();
+function mudarQualidade(q) {
+  qualidade = q; guardado.set('jarvis.qualidade3d', q);
+  $$('.qb').forEach((b) => b.classList.toggle('on', b.dataset.q === q));
+  redimensionar();
+  if (q === '8k') toast(`8K desenha ${UF.uRes.value.x} pontos de largura. Fica muito nítido, mas pesa na placa de vídeo.`, 4500);
+}
+$$('.qb').forEach((b) => b.addEventListener('click', () => mudarQualidade(b.dataset.q)));
 
+// ---------- carregar o grafo da memória ----------
 async function carregarGrafo(manterCamera) {
   const g = await api('/grafo');
   const antigos = porId;
   porId = new Map();
+  const esfera = () => { const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 250 * Math.cbrt(Math.random()), s = Math.sqrt(1 - u * u); return [r * s * Math.cos(t), r * u, r * s * Math.sin(t)]; };
   nodes = g.nodes.map((n) => {
-    const a = antigos.get(n.id);
-    const novo = { ...n, x: a ? a.x : (Math.random() - 0.5) * 500, y: a ? a.y : (Math.random() - 0.5) * 500, vx: 0, vy: 0, deg: 0, nb: [] };
+    const a = antigos.get(n.id), p = a ? [a.x, a.y, a.z] : esfera();
+    const novo = { ...n, x: p[0], y: p[1], z: p[2], vx: 0, vy: 0, vz: 0, deg: 0, nb: [] };
     porId.set(n.id, novo);
     return novo;
   });
@@ -112,162 +279,272 @@ async function carregarGrafo(manterCamera) {
     a.deg++; b.deg++; a.nb.push(b); b.nb.push(a);
   }
   if (foco) foco = porId.get(foco.id) || null;
+  if (caminho) { caminho = null; foco2 = null; }
   alpha = 1;
+  if (!antigos.size) for (let i = 0; i < 300; i++) passo();
+  prepararBuffers();
   montarFiltro(); montarHubs();
   const notas = nodes.filter((n) => n.nota).length;
   $('#cerebroInfo').textContent = `${notas} notas · ${links.length} ligações`;
   if (!foco) inspetorVazio();
-  if (!manterCamera) setTimeout(ajustar, 1300);
+  if (!manterCamera) setTimeout(ajustar, 600);
 }
-const visivel = (n) => !escondidos.has(n.tipo);
 function passo() {
   if (alpha < 0.003) return;
-  const N = nodes.length;
+  const N = nodes.length, K = rep * alpha;
   for (let i = 0; i < N; i++) {
     const a = nodes[i]; if (!visivel(a)) continue;
     for (let j = i + 1; j < N; j++) {
       const b = nodes[j]; if (!visivel(b)) continue;
-      const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
-      if (d2 > 90000) continue;
-      const f = (rep * alpha) / d2;
-      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+      const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, d2 = dx * dx + dy * dy + dz * dz + 0.01;
+      if (d2 > 160000) continue;
+      const f = K / d2;
+      a.vx += dx * f; a.vy += dy * f; a.vz += dz * f; b.vx -= dx * f; b.vy -= dy * f; b.vz -= dz * f;
     }
   }
   for (const l of links) {
     const a = l.s, b = l.t; if (!visivel(a) || !visivel(b)) continue;
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
     const fator = a.tipo === 'nucleo' || b.tipo === 'nucleo' ? 2.6 : a.tipo === 'pasta' || b.tipo === 'pasta' ? 1.5 : 1;
-    const f = ((d - dist * fator) / d) * 0.06 * alpha;
-    a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+    const f = ((d - dist * 1.3 * fator) / d) * 0.06 * alpha;
+    a.vx += dx * f; a.vy += dy * f; a.vz += dz * f; b.vx -= dx * f; b.vy -= dy * f; b.vz -= dz * f;
   }
   for (const n of nodes) {
-    if (n.preso) { n.vx = n.vy = 0; continue; }
-    n.vx -= n.x * 0.004 * alpha; n.vy -= n.y * 0.004 * alpha;
-    n.vx *= 0.82; n.vy *= 0.82; n.x += n.vx; n.y += n.vy;
+    n.vx -= n.x * 0.004 * alpha; n.vy -= n.y * 0.004 * alpha; n.vz -= n.z * 0.004 * alpha;
+    n.vx *= 0.82; n.vy *= 0.82; n.vz *= 0.82;
+    const s = Math.hypot(n.vx, n.vy, n.vz); if (s > 30) { n.vx *= 30 / s; n.vy *= 30 / s; n.vz *= 30 / s; }
+    n.x += n.vx; n.y += n.vy; n.z += n.vz;
   }
   alpha *= 0.994;
 }
-const raio = (n) => TIPOS[n.tipo].r + Math.min(7, Math.sqrt(n.deg) * 0.7);
-function aceso(n) { if (caminho) return caminho.has(n); if (!foco) return true; return n === foco || foco.nb.includes(n); }
-const t0 = performance.now();
-function desenhar(agora) {
-  passo();
-  const t = (agora - t0) / 1000;
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
-  ctx.translate(W / 2 + cam.x, H / 2 + cam.y); ctx.scale(cam.k, cam.k);
-  ctx.lineWidth = 0.8 / cam.k;
-  const temFoco = !!(foco || caminho);
-  for (const l of links) {
-    const a = l.s, b = l.t; if (!visivel(a) || !visivel(b)) continue;
-    const on = caminho ? caminho.has(a) && caminho.has(b) : foco ? a === foco || b === foco : true;
-    if (!on && modoFoco && temFoco) continue;
-    ctx.strokeStyle = on ? (temFoco ? 'rgba(61,220,151,.8)' : 'rgba(70,200,150,.18)') : 'rgba(70,120,170,.05)';
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    if (pulsos && on && (l.ph < 0.22 || temFoco)) {
-      const p = (t * 0.35 + l.ph * 7) % 1;
-      ctx.fillStyle = 'rgba(180,255,220,.9)';
-      ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, 1.3 / cam.k + 0.4, 0, 7); ctx.fill();
-    }
-  }
-  for (const n of nodes) {
-    if (!visivel(n)) continue;
-    const on = aceso(n); if (!on && modoFoco && temFoco) continue;
-    const r = raio(n), c = TIPOS[n.tipo].c;
-    ctx.globalAlpha = on ? 1 : 0.12;
-    const grande = n.tipo === 'nucleo' || n.tipo === 'pasta' || n.tipo === 'sistema';
-    if (grande || n === foco) { ctx.fillStyle = c + '33'; ctx.beginPath(); ctx.arc(n.x, n.y, r * 2.3, 0, 7); ctx.fill(); }
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fill();
-    if (n.tipo === 'fantasma') { ctx.strokeStyle = '#8aa0b8'; ctx.lineWidth = 1 / cam.k; ctx.stroke(); ctx.lineWidth = 0.8 / cam.k; }
-    if (n === foco || n === foco2) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / cam.k; ctx.beginPath(); ctx.arc(n.x, n.y, r + 3, 0, 7); ctx.stroke(); ctx.lineWidth = 0.8 / cam.k; }
-    if ((mostrarNomes && grande) || (temFoco && on) || (cam.k > 1.9 && on)) {
-      ctx.fillStyle = '#e7f0fa'; ctx.font = `${grande ? 600 : 500} ${11 / cam.k}px Inter`; ctx.textAlign = 'center';
-      ctx.fillText(n.nome, n.x, n.y + r + 12 / cam.k);
-    }
-  }
-  ctx.globalAlpha = 1;
-  if (voo) {
-    const p = Math.min(1, (agora - voo.t) / 700), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-    cam.x = voo.a.x + (voo.b.x - voo.a.x) * e; cam.y = voo.a.y + (voo.b.y - voo.a.y) * e; cam.k = voo.a.k + (voo.b.k - voo.a.k) * e;
-    if (p >= 1) voo = null;
-  }
-  requestAnimationFrame(desenhar);
-}
-requestAnimationFrame(desenhar);
 
-function areaLivre() {
-  const r = app.getBoundingClientRect();
-  if (isMobile()) return { x0: 0, x1: r.width, y0: 60, y1: r.height - 230 };
-  const side = $('#side'), esq = app.classList.contains('sideclosed') ? $('#rail').getBoundingClientRect().right : side.getBoundingClientRect().right;
-  const dir = r.width - ($('#hud').offsetWidth + 40);
-  return { x0: esq + 10, x1: dir, y0: 60, y1: r.height - 190 };
-}
-function voarPara(b) { voo = { t: performance.now(), a: { ...cam }, b }; }
-function voarNo(n, k) {
-  k = k || Math.max(cam.k, 1.5);
-  const a = areaLivre(), cx = (a.x0 + a.x1) / 2 - W / 2, cy = (a.y0 + a.y1) / 2 - H / 2;
-  voarPara({ x: cx - n.x * k, y: cy - n.y * k, k });
+// ---------- câmera ----------
+const pos = (n) => new V3(n.x, n.y, n.z);
+function centro() { const c = new V3(); let k = 0; for (const n of nodes) if (visivel(n)) { c.x += n.x; c.y += n.y; c.z += n.z; k++; } return k ? c.multiplyScalar(1 / k) : c; }
+function espalhamento(c) { let m = 60; for (const n of nodes) if (visivel(n)) m = Math.max(m, Math.hypot(n.x - c.x, n.y - c.y, n.z - c.z)); return m; }
+function aplicarOrbita() { const s = Math.sin(esf.ph); camera.position.set(alvo.x + esf.r * s * Math.sin(esf.th), alvo.y + esf.r * Math.cos(esf.ph), alvo.z + esf.r * s * Math.cos(esf.th)); camera.up.set(0, 1, 0); camera.lookAt(alvo); }
+function orbitaDaCamera() { const d = camera.position.clone().sub(alvo); esf.r = Math.max(4, d.length()); esf.ph = limitar(Math.acos(limitar(d.y / esf.r, -1, 1)), 0.05, Math.PI - 0.05); esf.th = Math.atan2(d.x, d.z); }
+function vooDaCamera() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); yaw = e.y; pitch = limitar(e.x, -1.5, 1.5); }
+const frente = () => new V3(0, 0, -1).applyQuaternion(camera.quaternion);
+const olhandoPara = () => (modoVista === 'orbita' ? alvo.clone() : camera.position.clone().addScaledVector(frente(), 150));
+function irPara(p, olhar, ms) { tw = { t: performance.now(), ms: ms || 950, p0: camera.position.clone(), l0: olhandoPara(), p1: p.clone(), l1: olhar.clone() }; }
+function voarNo(n) {
+  if (!renderer || !n) return;
+  const p = pos(n); let d = camera.position.clone().sub(p); if (d.lengthSq() < 1) d.set(0, 0.3, 1); d.normalize();
+  irPara(p.clone().addScaledVector(d, grandeNo(n) ? 150 : 85), p); mexeuCamera = false;
 }
 function ajustar() {
-  const vs = nodes.filter(visivel); if (!vs.length) return;
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const n of vs) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
-  const a = areaLivre(), aw = a.x1 - a.x0, ah = a.y1 - a.y0;
-  const k = Math.min(2.2, Math.max(0.2, Math.min(aw / (x1 - x0 + 60), ah / (y1 - y0 + 60))));
-  const cx = (a.x0 + a.x1) / 2 - W / 2, cy = (a.y0 + a.y1) / 2 - H / 2;
-  voarPara({ x: cx - ((x0 + x1) / 2) * k, y: cy - ((y0 + y1) / 2) * k, k });
+  if (!renderer || !nodes.length) return;
+  const c = centro(), r = espalhamento(c); raioMapa = r;
+  const a = areaLivre(), meia = (camera.fov * Math.PI) / 360;
+  const vert = Math.atan(Math.tan(meia) * Math.max(120, a.y1 - a.y0) / H), hor = Math.atan(Math.tan(meia) * Math.max(120, a.x1 - a.x0) / H);
+  const d = r / Math.sin(Math.min(vert, hor)) * 0.95;
+  let dir = camera.position.clone().sub(c); if (dir.lengthSq() < 1) dir.set(0.5, 0.35, 1); dir.normalize();
+  if (modoVista === 'passeio') mudarVista('orbita');
+  irPara(c.clone().addScaledVector(dir, d), c, 1100); mexeuCamera = true;
 }
 
-// toque e mouse
-const mundo = (px, py) => ({ x: (px - W / 2 - cam.x) / cam.k, y: (py - H / 2 - cam.y) / cam.k });
-function pegar(px, py) {
-  const w = mundo(px, py); let melhor = null, bd = 1e9;
-  for (const n of nodes) {
-    if (!visivel(n) || (modoFoco && (foco || caminho) && !aceso(n))) continue;
-    const d = Math.hypot(n.x - w.x, n.y - w.y);
-    if (d < raio(n) + 6 / cam.k && d < bd) { bd = d; melhor = n; }
-  }
-  return melhor;
+// ---------- modos: girar, voar e passeio ----------
+function mudarVista(m) {
+  if (!renderer) return;
+  passeio = null;
+  if (m === 'orbita' && modoVista !== 'orbita') { const d = foco ? camera.position.distanceTo(pos(foco)) : Math.max(160, raioMapa * 0.6); alvo.copy(camera.position).addScaledVector(frente(), d); orbitaDaCamera(); }
+  if (m !== 'orbita') vooDaCamera();
+  modoVista = m; app.classList.toggle('v-voar', m === 'voar');
+  $$('.vm').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+  if (m === 'voar') toast('Voar: arraste para olhar, W A S D para andar, Q e E para descer e subir, Shift acelera.', 4500);
+  if (m === 'passeio') comecarPasseio();
 }
+$$('.vm').forEach((b) => b.addEventListener('click', () => mudarVista(b.dataset.v)));
+function comecarPasseio() {
+  const c = centro();
+  const hubs = nodes.filter((n) => visivel(n) && (n.tipo === 'pasta' || n.tipo === 'sistema'));
+  if (hubs.length < 2) hubs.push(...nodes.filter((n) => visivel(n) && n.tipo !== 'fantasma' && n.tipo !== 'nucleo').sort((a, b) => b.deg - a.deg).slice(0, 6));
+  hubs.sort((a, b) => Math.atan2(a.z - c.z, a.x - c.x) - Math.atan2(b.z - c.z, b.x - c.x));
+  const eu = nodes.find((n) => n.tipo === 'nucleo');
+  const pts = [];
+  const por = (n, k) => { const p = pos(n), o = p.clone().sub(c); if (o.lengthSq() < 1) o.set(0, 1, 0); o.normalize(); pts.push(p.addScaledVector(o, k)); };
+  if (eu) por(eu, 30);
+  hubs.forEach((h, i) => { por(h, 34); if (eu && i === Math.floor(hubs.length / 2)) por(eu, -30); });
+  if (pts.length < 3) { toast('Ainda há poucas pastas para um passeio.'); mudarVista('orbita'); return; }
+  const curva = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+  passeio = { curva, t: 0, len: curva.getLength(), ultimo: 0 };
+  irPara(curva.getPointAt(0), curva.getPointAt(0.012), 1200);
+}
+function mexeu() { ultimoToque = performance.now(); if (passeio) { passeio = null; mudarVista('voar'); } }
+
+// ---------- mouse, toque e teclado ----------
 let arrasto = null, pinca = null;
 const toques = new Map();
+const relativo = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
+  if (!renderer) return;
   cv.setPointerCapture(e.pointerId);
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-  toques.set(e.pointerId, { x: px, y: py });
-  if (toques.size === 2) { const [p1, p2] = [...toques.values()]; pinca = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), k: cam.k }; arrasto = null; return; }
-  const n = pegar(px, py);
-  arrasto = { n, sx: px, sy: py, cx: cam.x, cy: cam.y, moveu: false, shift: e.shiftKey };
-  if (n) n.preso = true;
+  const p = relativo(e); toques.set(e.pointerId, p); ultimoToque = performance.now();
+  if (toques.size === 2) { const [a, b] = [...toques.values()]; pinca = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; arrasto = null; return; }
+  arrasto = { sx: p.x, sy: p.y, lx: p.x, ly: p.y, moveu: false, shift: e.shiftKey, mover: e.button === 2 || e.ctrlKey || e.metaKey };
   cv.classList.add('drag');
 });
 cv.addEventListener('pointermove', (e) => {
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-  if (toques.has(e.pointerId)) toques.set(e.pointerId, { x: px, y: py });
-  if (pinca && toques.size === 2) { const [p1, p2] = [...toques.values()]; cam.k = Math.min(5, Math.max(0.15, (pinca.k * Math.hypot(p1.x - p2.x, p1.y - p2.y)) / pinca.d)); return; }
-  if (!arrasto) return;
-  if (Math.hypot(px - arrasto.sx, py - arrasto.sy) > 4) arrasto.moveu = true;
-  if (arrasto.n && arrasto.moveu) { const w = mundo(px, py); arrasto.n.x = w.x; arrasto.n.y = w.y; alpha = Math.max(alpha, 0.3); }
-  else if (!arrasto.n) { cam.x = arrasto.cx + px - arrasto.sx; cam.y = arrasto.cy + py - arrasto.sy; voo = null; }
+  if (!renderer) return;
+  const p = relativo(e); if (toques.has(e.pointerId)) toques.set(e.pointerId, p);
+  if (pinca && toques.size === 2) {
+    const [a, b] = [...toques.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    mexeu(); tw = null;
+    if (modoVista === 'orbita') { esf.r = limitar((esf.r * pinca.d) / d, 6, 5000); arrastarMapa(mx - pinca.mx, my - pinca.my); }
+    else camera.translateZ(-(d - pinca.d) * 1.6);
+    pinca.d = d; pinca.mx = mx; pinca.my = my; return;
+  }
+  if (!arrasto) { if (e.pointerType === 'mouse') { sobre = pegar(p.x, p.y); cv.style.cursor = sobre ? 'pointer' : ''; } return; }
+  const dx = p.x - arrasto.lx, dy = p.y - arrasto.ly; arrasto.lx = p.x; arrasto.ly = p.y;
+  if (!arrasto.moveu && Math.hypot(p.x - arrasto.sx, p.y - arrasto.sy) > 4) { arrasto.moveu = true; tw = null; mexeu(); }
+  if (!arrasto.moveu) return;
+  if (modoVista === 'orbita') { if (arrasto.mover) arrastarMapa(dx, dy); else { esf.th -= dx * 0.006; esf.ph = limitar(esf.ph - dy * 0.006, 0.05, Math.PI - 0.05); } }
+  else { yaw -= dx * 0.0042; pitch = limitar(pitch - dy * 0.0042, -1.5, 1.5); }
 });
+function arrastarMapa(dx, dy) { const k = esf.r * 0.0014, r = new V3(1, 0, 0).applyQuaternion(camera.quaternion), u = new V3(0, 1, 0).applyQuaternion(camera.quaternion); alvo.addScaledVector(r, -dx * k).addScaledVector(u, dy * k); mexeuCamera = true; }
 function soltar(e) {
   toques.delete(e.pointerId); if (toques.size < 2) pinca = null;
   cv.classList.remove('drag');
   if (!arrasto) return;
   const a = arrasto; arrasto = null;
-  if (a.n) a.n.preso = false;
-  if (!a.moveu) {
-    if (a.n) { if (a.shift && foco && a.n !== foco) mostrarCaminho(foco, a.n); else focar(a.n, true); }
-    else focar(null);
-  }
+  if (!a.moveu) { const n = pegar(a.sx, a.sy); if (n) { if (a.shift && foco && n !== foco) mostrarCaminho(foco, n); else focar(n, true); } else focar(null); }
 }
 cv.addEventListener('pointerup', soltar);
 cv.addEventListener('pointercancel', soltar);
+cv.addEventListener('pointerleave', () => { sobre = null; });
 cv.addEventListener('wheel', (e) => {
-  e.preventDefault(); voo = null;
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left - W / 2, py = e.clientY - r.top - H / 2;
-  const k2 = Math.min(5, Math.max(0.15, cam.k * Math.exp(-e.deltaY * 0.0015)));
-  cam.x = px - ((px - cam.x) * k2) / cam.k; cam.y = py - ((py - cam.y) * k2) / cam.k; cam.k = k2;
+  e.preventDefault(); if (!renderer) return; tw = null; mexeu();
+  if (modoVista === 'orbita') esf.r = limitar(esf.r * Math.exp(e.deltaY * 0.0012), 6, 5000); else camera.translateZ(e.deltaY * 0.45);
 }, { passive: false });
+const TECLAS = ['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'];
+window.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (!renderer || (viewAtual !== 'cerebro' && !app.classList.contains('sideclosed') && isMobile())) return;
+  const k = e.key.toLowerCase();
+  if (TECLAS.includes(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); if (k !== 'shift') { tw = null; mexeu(); if (modoVista !== 'voar') mudarVista('voar'); } }
+});
+window.addEventListener('keyup', (e) => teclas.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => teclas.clear());
+function segurar(el, fn) {
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); fn(true); el.classList.add('on'); tw = null; mexeu(); });
+  const fim = () => { fn(false); el.classList.remove('on'); };
+  el.addEventListener('pointerup', fim); el.addEventListener('pointercancel', fim);
+}
+segurar($('#pF'), (v) => { padF = v; }); segurar($('#pT'), (v) => { padT = v; });
+
+// ---------- achar o ponto sob o dedo ----------
+function naTela(n, out) {
+  out.set(n.x, n.y, n.z).applyMatrix4(camera.matrixWorldInverse);
+  const z = -out.z; if (z < 2) return null;
+  const tz = Math.tan((camera.fov * Math.PI) / 360);
+  return { x: (out.x / (z * tz * camera.aspect) + 1) * W / 2 + centroTela.x, y: (1 - out.y / (z * tz)) * H / 2 + centroTela.y, z, r: (raioMundo(n) * (H / 2)) / (tz * z) };
+}
+function pegar(px, py) {
+  if (!renderer) return null;
+  const t = new V3(); let melhor = null, bz = 1e9;
+  for (const n of nodes) {
+    if (!visivel(n) || (modoFoco && (foco || caminho) && !aceso(n))) continue;
+    const s = naTela(n, t); if (!s) continue;
+    if (Math.hypot(s.x - px, s.y - py) < s.r + 6 && s.z < bz) { bz = s.z; melhor = n; }
+  }
+  return melhor;
+}
+
+// ---------- quadro a quadro ----------
+const t0 = performance.now();
+let ultimo = t0, quadros = 0, fpsT = t0;
+function quadro(agora) {
+  requestAnimationFrame(quadro);
+  const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora;
+  passo(); moverCamera(dt, agora); encherBuffers(agora);
+  renderer.render(malhaNos.userData.cena, camera); escreverNomes();
+  quadros++;
+  if (agora - fpsT > 1000) { $('#qInfo').textContent = `${NOME_Q[qualidade]} · ${UF.uRes.value.x}×${UF.uRes.value.y} · ${Math.round((quadros * 1000) / (agora - fpsT))} fps`; quadros = 0; fpsT = agora; }
+}
+function moverCamera(dt, agora) {
+  if (tw) {
+    const p = Math.min(1, (agora - tw.t) / tw.ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    camera.position.lerpVectors(tw.p0, tw.p1, e); camera.up.set(0, 1, 0); camera.lookAt(tmp.lerpVectors(tw.l0, tw.l1, e));
+    if (p >= 1) { if (modoVista === 'orbita') { alvo.copy(tw.l1); orbitaDaCamera(); } else vooDaCamera(); tw = null; }
+  } else if (passeio) {
+    passeio.t = (passeio.t + (dt * 58) / passeio.len) % 1;
+    const p = passeio.curva.getPointAt(passeio.t), a = passeio.curva.getPointAt((passeio.t + 0.014) % 1);
+    camera.position.copy(p); const q = camera.quaternion.clone(); camera.lookAt(a); const q2 = camera.quaternion.clone(); camera.quaternion.copy(q).slerp(q2, 1 - Math.exp(-dt * 3.5));
+    if (agora - passeio.ultimo > 1300) {
+      let melhor = null, bd = 48;
+      for (const n of nodes) { if (!visivel(n) || n.tipo === 'fantasma' || n.tipo === 'conversa') continue; const d = Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z); if (d < bd) { bd = d; melhor = n; } }
+      if (melhor && melhor !== foco) { focar(melhor, false); passeio.ultimo = agora; }
+    }
+  } else if (modoVista === 'orbita') {
+    if (foco && !mexeuCamera && !caminho) alvo.lerp(pos(foco), 1 - Math.exp(-dt * 4));
+    if (girarSozinho && !foco && !arrasto && !pinca && agora - ultimoToque > 5000) esf.th += dt * 0.045;
+    aplicarOrbita();
+  } else {
+    const m = new V3(), k = teclas;
+    if (k.has('w') || k.has('arrowup') || padF) m.z -= 1; if (k.has('s') || k.has('arrowdown') || padT) m.z += 1;
+    if (k.has('a') || k.has('arrowleft')) m.x -= 1; if (k.has('d') || k.has('arrowright')) m.x += 1;
+    if (k.has('e')) m.y += 1; if (k.has('q')) m.y -= 1;
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    if (m.lengthSq()) { m.normalize().applyQuaternion(camera.quaternion); camera.position.addScaledVector(m, (k.has('shift') ? 380 : 130) * dt); }
+  }
+  camera.updateMatrixWorld();
+  const fa = modoVista === 'orbita' && !passeio ? esf.r * 0.85 : 170;
+  UN.uFogA.value = fa; UN.uFogB.value = raioMapa * 1.8; UF.uFogA.value = fa; UF.uFogB.value = raioMapa * 1.8;
+}
+const ordem = [];
+function encherBuffers(agora) {
+  const t = (agora - t0) / 1000, VM = camera.matrixWorldInverse.elements, temFoco = !!(foco || caminho);
+  ordem.length = 0;
+  for (const n of nodes) { if (!visivel(n)) continue; if (modoFoco && temFoco && !aceso(n)) continue; n._z = VM[2] * n.x + VM[6] * n.y + VM[10] * n.z + VM[14]; ordem.push(n); }
+  ordem.sort((a, b) => a._z - b._z);
+  const u = malhaNos.userData; let i = 0;
+  for (const n of ordem) {
+    const fantasma = n.tipo === 'fantasma';
+    u.aPos.array.set([n.x, n.y, n.z], i * 3); u.aCol.array.set(COR[n.tipo], i * 3); u.aSize.array[i] = raioMundo(n);
+    u.aA.array[i] = (aceso(n) ? 1 : 0.12) * (fantasma ? 0.8 : 1);
+    u.aGlow.array[i] = grandeNo(n) || n === foco || n === sobre ? 1 : 0;
+    u.aRing.array[i] = n === foco || n === foco2 ? 1 : 0; i++;
+  }
+  malhaNos.geometry.instanceCount = i;
+  const F = malhaFios.userData, P = malhaPulsos.userData; let j = 0, q = 0;
+  for (const l of links) {
+    const a = l.s, b = l.t; if (!visivel(a) || !visivel(b)) continue;
+    const on = caminho ? caminho.has(a) && caminho.has(b) : foco ? a === foco || b === foco : true;
+    if (!on && modoFoco && temFoco) continue;
+    F.aA.array.set([a.x, a.y, a.z], j * 3); F.aB.array.set([b.x, b.y, b.z], j * 3);
+    if (on && temFoco) { F.aC.array.set([61 / 255, 220 / 255, 151 / 255, 0.8], j * 4); F.aW.array[j] = 1.6; }
+    else if (on) { F.aC.array.set([70 / 255, 200 / 255, 150 / 255, 0.2], j * 4); F.aW.array[j] = 1; }
+    else { F.aC.array.set([70 / 255, 120 / 255, 170 / 255, 0.06], j * 4); F.aW.array[j] = 1; }
+    j++;
+    if (pulsos && on && (l.ph < 0.22 || temFoco)) {
+      const p = (t * 0.35 + l.ph * 7) % 1;
+      P.aPos.array.set([a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, a.z + (b.z - a.z) * p], q * 3); P.aCol.array.set([180 / 255, 1, 220 / 255], q * 3);
+      P.aSize.array[q] = 1.1; P.aA.array[q] = 0.9; P.aGlow.array[q] = 1; P.aRing.array[q] = 0; q++;
+    }
+  }
+  malhaFios.geometry.instanceCount = j; malhaPulsos.geometry.instanceCount = q;
+  for (const m of [malhaNos, malhaFios, malhaPulsos]) for (const k in m.userData) if (m.userData[k] && m.userData[k].isBufferAttribute) m.userData[k].needsUpdate = true;
+}
+function escreverNomes() {
+  lctx.setTransform(DPR, 0, 0, DPR, 0, 0); lctx.clearRect(0, 0, W, H);
+  lctx.textAlign = 'center'; lctx.shadowColor = 'rgba(3,6,12,.95)'; lctx.shadowBlur = 4;
+  const t = new V3(), temFoco = !!(foco || caminho), fa = modoVista === 'orbita' && !passeio ? esf.r * 0.85 : 170;
+  for (let i = ordem.length - 1; i >= 0; i--) {
+    const n = ordem[i];
+    if ((n.tipo === 'fantasma' || n.tipo === 'conversa') && n !== sobre && n !== foco && !temFoco) continue;
+    if (!aceso(n)) continue;
+    const s = naTela(n, t); if (!s || s.x < -80 || s.x > W + 80 || s.y < -40 || s.y > H + 40) continue;
+    if (!((mostrarNomes && grandeNo(n)) || temFoco || n === sobre || s.z < 120)) continue;
+    const nevoa = limitar(1 - (s.z - fa) / (raioMapa * 1.8), 0.3, 1);
+    lctx.globalAlpha = nevoa * (s.z < 12 ? s.z / 12 : 1);
+    lctx.fillStyle = n === foco ? '#ffffff' : '#e7f0fa';
+    lctx.font = `${grandeNo(n) || n === foco ? 600 : 500} ${n === foco ? 12.5 : grandeNo(n) ? 12 : 11}px Inter, system-ui, sans-serif`;
+    lctx.fillText(n.nome, s.x, s.y + Math.min(s.r, 60) + 13);
+  }
+  lctx.globalAlpha = 1;
+}
 
 // inspetor
 const insp = $('#insp');
@@ -335,7 +612,8 @@ $('#search').addEventListener('input', (e) => {
   if (m) focar(m, true);
 });
 $('#bFit').onclick = ajustar;
-$('#bShake').onclick = () => { for (const n of nodes) { n.x += (Math.random() - 0.5) * 220; n.y += (Math.random() - 0.5) * 220; } alpha = 1; setTimeout(ajustar, 1300); };
+$('#bShake').onclick = () => { for (const n of nodes) { n.x += (Math.random() - 0.5) * 260; n.y += (Math.random() - 0.5) * 260; n.z += (Math.random() - 0.5) * 260; } alpha = 1; setTimeout(ajustar, 1300); };
+$('#dRot').onchange = (e) => { girarSozinho = e.target.checked; };
 
 // ============================================================
 //  HUD (anel, estados e chaves)

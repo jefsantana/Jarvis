@@ -14,6 +14,7 @@
 <body>
 <div id="app" class="m-anel">
   <canvas id="cv"></canvas>
+  <canvas id="lab"></canvas>
 
   <!-- menu lateral (vira barra de abas no celular) -->
   <nav id="rail">
@@ -43,7 +44,8 @@
       <label class="chk"><input type="checkbox" id="dLab" checked> Nomes dos hubs</label>
       <label class="chk"><input type="checkbox" id="dTag" checked> Mostrar etiquetas</label>
       <label class="chk"><input type="checkbox" id="dConv"> Mostrar conversas</label>
-      <div class="hint">Arraste para mover e use a roda do mouse ou dois dedos para dar zoom. Shift + clique numa segunda nota mostra o caminho entre as duas.</div>
+      <label class="chk"><input type="checkbox" id="dRot" checked> Girar sozinho</label>
+      <div class="hint">Arraste para girar e use a roda do mouse ou dois dedos para aproximar. Botão direito arrasta o mapa. Em Voar: arraste para olhar, W A S D para andar, Q e E para descer e subir, Shift acelera. Shift + clique numa segunda nota mostra o caminho entre as duas.</div>
     </section>
 
     <!-- HOJE -->
@@ -149,6 +151,14 @@
     <button class="tb" id="bFit">Ajustar</button>
     <button class="tb" id="bShake">Reorganizar</button>
   </div>
+
+  <div id="view" class="panel">
+    <button class="tb vm on" data-v="orbita">Girar</button><button class="tb vm" data-v="voar">Voar</button><button class="tb vm" data-v="passeio">Passeio</button>
+    <span class="sep"></span>
+    <button class="tb qb" data-q="normal">Normal</button><button class="tb qb" data-q="alta">Alta</button><button class="tb qb" data-q="4k">4K</button><button class="tb qb" data-q="8k">8K</button>
+    <span id="qInfo">carregando…</span>
+  </div>
+  <div id="flyPad"><button id="pF">▲<small>FRENTE</small></button><button id="pT">▼<small>TRÁS</small></button></div>
 
   <div id="filter" class="panel"><h4>Filtro</h4><div id="fls"></div></div>
 

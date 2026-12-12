@@ -45,8 +45,16 @@ function pinOk(req) {
   return dado.length === certo.length && crypto.timingSafeEqual(dado, certo);
 }
 
+// O mapa 3D usa o Three.js instalado pelo npm install
+const THREE_JS = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js');
+
 function estatico(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
+  if (rel === '/vendor/three.module.js') {
+    if (!fs.existsSync(THREE_JS)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Rode npm install'); }
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=86400' });
+    return fs.createReadStream(THREE_JS).pipe(res);
+  }
   if (rel === '/') rel = '/index.html';
   const full = path.resolve(PUBLIC, '.' + rel);
   if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {

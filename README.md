@@ -6,7 +6,11 @@ Tudo aqui é gratuito: a IA é o Gemini (chave grátis do Google), a voz é a do
 
 ## Menus
 
-- **Cérebro**: o mapa das suas notas. Cada ponto é uma nota e cada linha é um `[[link]]` ou uma `#etiqueta`. Toque num ponto para ver a nota; com Shift, toque em outro para ver o caminho entre os dois.
+- **Cérebro**: o mapa das suas notas em 3D. Cada ponto é uma nota e cada linha é um `[[link]]` ou uma `#etiqueta`. Toque num ponto para ver a nota; com Shift, toque em outro para ver o caminho entre os dois.
+  - **Girar**: arraste para girar, roda do mouse ou dois dedos para aproximar, botão direito arrasta o mapa.
+  - **Voar**: arraste para olhar em volta, W A S D para andar, Q e E para descer e subir, Shift acelera. No celular, use os botões Frente e Trás.
+  - **Passeio**: a câmera passa sozinha pelas pastas e acende as conexões pelo caminho.
+  - **Qualidade**: Normal, Alta, 4K ou 8K. 4K e 8K desenham a imagem com 3840 ou 7680 pontos de largura; ficam mais nítidos, mas pesam na placa de vídeo. Ao lado aparecem a resolução e os quadros por segundo.
 - **Hoje**: agenda do dia, e-mails não lidos, lembretes e contas que vencem. O botão "Ouvir o resumo do dia" faz o Jarvis falar tudo.
 - **Notas**: lista, busca e editor das notas. Dá para criar, salvar, ver no mapa, ouvir e apagar (vai para `memoria/.lixeira`).
 - **Lembretes**: com data, hora e repetição. Com a aba aberta, o Jarvis avisa na hora certa.
@@ -79,6 +83,10 @@ Reinicie e abra `http://IP-DO-COMPUTADOR:3000` no celular. Ele pede o PIN. Pelo 
 - `data/`: configurações e a conexão do Google. Não vai para o GitHub.
 
 Atenção: as notas em `memoria/` vão para o GitHub quando você faz commit. Se o repositório for público, qualquer pessoa pode ler. Para guardar notas pessoais, deixe o repositório privado ou aponte `JARVIS_MEMORIA` no `.env` para uma pasta fora do projeto.
+
+## Atualizar
+
+Depois de `git pull`, rode `npm install` de novo antes do `npm start`, porque novas versões podem trazer bibliotecas novas (o mapa 3D usa o Three.js).
 
 ## Testes
 

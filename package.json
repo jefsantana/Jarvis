@@ -14,6 +14,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "msedge-tts": "^2.1.1"
+    "msedge-tts": "^2.1.1",
+    "three": "0.160.0"
   }
 }
