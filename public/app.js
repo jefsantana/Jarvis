@@ -94,7 +94,37 @@ let maxBuf = { w: 8192, h: 8192 }, raioMapa = 400, centroTela = { x: 0, y: 0 };
 const esf = { r: 900, th: 0.55, ph: 1.2 };
 let yaw = 0, pitch = 0, tw = null, passeio = null, sobre = null, ultimoToque = 0, mexeuCamera = false;
 const teclas = new Set(); let padF = false, padT = false;
-const COR = {}; for (const k in TIPOS) COR[k] = [1, 3, 5].map((i) => parseInt(TIPOS[k].c.slice(i, i + 2), 16) / 255);
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const COR = {}; for (const k in TIPOS) COR[k] = hexRgb(TIPOS[k].c);
+// Temas de cor. A tela troca pelas variáveis do CSS (:root[data-tema]); aqui ficam as cores do mapa 3D.
+const TEMAS = {
+  padrao: {
+    fundo: '#060a13', destaque: '#3ddc97',
+    tipos: { nucleo: '#3ddc97', pasta: '#f5c84c', sistema: '#ff9a4d', nota: '#5ee6a8', skill: '#4ea8ff', tag: '#ff6fae', conversa: '#9b8cff', fantasma: '#5d6f86' },
+    fios: { foco: [61, 220, 151, 0.8], on: [70, 200, 150, 0.2], off: [70, 120, 170, 0.06] }, pulso: [180, 255, 220],
+  },
+  // Calma: azul-noite no fundo, azul-céu no anel, verde-água nas respostas e lavanda nos detalhes e no mapa.
+  calma: {
+    fundo: '#0F1B2D', destaque: '#B8A9D9',
+    tipos: { nucleo: '#B8A9D9', pasta: '#E3CFA3', sistema: '#E4A99A', nota: '#8FD1C3', skill: '#7FB3D5', tag: '#D9A9C8', conversa: '#A79FDB', fantasma: '#5A6B82' },
+    fios: { foco: [184, 169, 217, 0.8], on: [150, 170, 215, 0.22], off: [127, 150, 190, 0.07] }, pulso: [225, 218, 245],
+  },
+};
+let tema = 'padrao', FIO = {}, PULSO = [];
+function aplicarTema(t) {
+  if (!TEMAS[t]) t = 'padrao';
+  tema = t; const T = TEMAS[t];
+  if (t === 'padrao') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t;
+  guardado.set('jarvis.tema', t);
+  for (const k in TIPOS) { TIPOS[k].c = T.tipos[k]; COR[k] = hexRgb(T.tipos[k]); }
+  for (const k in T.fios) { const [r, g, b, a] = T.fios[k]; FIO[k] = [r / 255, g / 255, b / 255, a]; }
+  PULSO = T.pulso.map((v) => v / 255);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', T.fundo);
+  $$('.temas .mode').forEach((m) => m.classList.toggle('on', m.dataset.tema === t));
+  const sel = $('#cfgTema'); if (sel) sel.value = t;
+  if (nodes.length) { montarFiltro(); montarHubs(); if (foco && !caminho) focar(foco); }
+}
+aplicarTema(guardado.get('jarvis.tema') || 'padrao');
 const grandeNo = (n) => n.tipo === 'nucleo' || n.tipo === 'pasta' || n.tipo === 'sistema';
 const visivel = (n) => !escondidos.has(n.tipo);
 const raio = (n) => TIPOS[n.tipo].r + Math.min(7, Math.sqrt(n.deg) * 0.7);
@@ -514,13 +544,13 @@ function encherBuffers(agora) {
     const on = caminho ? caminho.has(a) && caminho.has(b) : foco ? a === foco || b === foco : true;
     if (!on && modoFoco && temFoco) continue;
     F.aA.array.set([a.x, a.y, a.z], j * 3); F.aB.array.set([b.x, b.y, b.z], j * 3);
-    if (on && temFoco) { F.aC.array.set([61 / 255, 220 / 255, 151 / 255, 0.8], j * 4); F.aW.array[j] = 1.6; }
-    else if (on) { F.aC.array.set([70 / 255, 200 / 255, 150 / 255, 0.2], j * 4); F.aW.array[j] = 1; }
-    else { F.aC.array.set([70 / 255, 120 / 255, 170 / 255, 0.06], j * 4); F.aW.array[j] = 1; }
+    if (on && temFoco) { F.aC.array.set(FIO.foco, j * 4); F.aW.array[j] = 1.6; }
+    else if (on) { F.aC.array.set(FIO.on, j * 4); F.aW.array[j] = 1; }
+    else { F.aC.array.set(FIO.off, j * 4); F.aW.array[j] = 1; }
     j++;
     if (pulsos && on && (l.ph < 0.22 || temFoco)) {
       const p = (t * 0.35 + l.ph * 7) % 1;
-      P.aPos.array.set([a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, a.z + (b.z - a.z) * p], q * 3); P.aCol.array.set([180 / 255, 1, 220 / 255], q * 3);
+      P.aPos.array.set([a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, a.z + (b.z - a.z) * p], q * 3); P.aCol.array.set(PULSO, q * 3);
       P.aSize.array[q] = 1.1; P.aA.array[q] = 0.9; P.aGlow.array[q] = 1; P.aRing.array[q] = 0; q++;
     }
   }
@@ -573,7 +603,7 @@ function mostrarCaminho(a, b) {
   const s = new Set(), nomes = []; let x = b;
   while (x) { s.add(x); nomes.unshift(x.nome); x = prev.get(x); }
   caminho = s; foco2 = b;
-  insp.innerHTML = `<b>Caminho</b><br><span class="tag" style="background:#3ddc9722;color:#3ddc97">${nomes.length - 1} passos</span><br>${nomes.map(esc).join(' → ')}`;
+  insp.innerHTML = `<b>Caminho</b><br><span class="tag" style="background:${TEMAS[tema].destaque}22;color:${TEMAS[tema].destaque}">${nomes.length - 1} passos</span><br>${nomes.map(esc).join(' → ')}`;
 }
 function acharNoPorNome(nome) {
   if (!nome) return null;
@@ -634,10 +664,14 @@ function estado(st, txt) {
   $('#think').textContent = '● ' + (txt || (escutaAtiva ? 'ouvindo a palavra de ativação…' : 'esperando você…'));
   $('#bStop').hidden = st !== 'falando';
 }
-$$('.mode').forEach((m) => m.addEventListener('click', () => {
-  $$('.mode').forEach((x) => x.classList.remove('on')); m.classList.add('on');
+$$('.mode[data-m]').forEach((m) => m.addEventListener('click', () => {
+  $$('.mode[data-m]').forEach((x) => x.classList.remove('on')); m.classList.add('on');
   app.classList.remove('m-anel', 'm-onda', 'm-nucleo'); app.classList.add('m-' + m.dataset.m);
   localStorage.setItem('jarvis.modo', m.dataset.m);
+}));
+$$('.temas .mode').forEach((m) => m.addEventListener('click', () => {
+  aplicarTema(m.dataset.tema);
+  salvarConfig({ tema: m.dataset.tema }).catch(() => {});
 }));
 const modoSalvo = localStorage.getItem('jarvis.modo');
 if (modoSalvo) $(`.mode[data-m="${modoSalvo}"]`)?.click();
@@ -670,6 +704,7 @@ function mostrarIA(ia) {
     : 'Coloque uma chave de IA no .env para conversar de verdade';
 }
 function atualizarHud() {
+  if (CFG.tema && CFG.tema !== tema) aplicarTema(CFG.tema);
   marcarTg('maosLivres', !!CFG.maosLivres); marcarTg('vozAtiva', !!CFG.vozAtiva);
   $('#mdChip').textContent = '◆ ' + (ESTADO.temGemini ? CFG.modelo.toUpperCase() : ESTADO.ias?.[0] ? ESTADO.ias[0].modelo.toUpperCase() : 'MODO LOCAL');
   $('#mdChip').title = ESTADO.temChave ? 'Modelo escolhido em Configurações' : 'Sem chave de IA: só comandos simples';

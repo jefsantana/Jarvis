@@ -81,4 +81,25 @@ test('a nota Perfil é o centro do mapa', () => {
   assert.equal(vault.perfil('').id, 'Perfil');
 });
 
+test('temas: cada tema do config tem cores na tela, no mapa e em Configurações', async () => {
+  const { TEMAS, PADRAO } = await import('../lib/config.js');
+  assert.ok(TEMAS.includes('calma'));
+  assert.ok(TEMAS.includes(PADRAO.tema));
+  const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public');
+  const css = fs.readFileSync(path.join(raiz, 'style.css'), 'utf8');
+  const js = fs.readFileSync(path.join(raiz, 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+  const varsPadrao = (css.match(/:root\{([^}]*)\}/) || [])[1].match(/--[\w-]+(?=:)/g);
+  for (const t of TEMAS) {
+    assert.ok(new RegExp(`\\b${t}: \\{`).test(js), `app.js sem o tema ${t}`);
+    assert.ok(html.includes(`<option value="${t}">`), `Configurações sem o tema ${t}`);
+    if (t === 'padrao') continue;
+    const bloco = (css.match(new RegExp(`:root\\[data-tema="${t}"\\]\\{([^}]*)\\}`)) || [])[1];
+    assert.ok(bloco, `style.css sem o tema ${t}`);
+    // as cores principais do tema existem também no padrão (nada fica sem cor)
+    for (const v of bloco.match(/--[\w-]+(?=:)/g)) assert.ok(varsPadrao.includes(v), `${v} do tema ${t} não existe no padrão`);
+  }
+  assert.ok(!/61,\s*220,\s*151|#3ddc97/i.test(css.replace(/:root\{[^}]*\}/, '')), 'sobrou verde fixo no CSS');
+});
+
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

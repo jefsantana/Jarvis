@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('jarvis.tema');if(t&&t!=='padrao')document.documentElement.dataset.tema=t;}catch(e){}</script>
 </head>
 <body>
 <div id="app" class="m-anel">
@@ -121,6 +122,9 @@
       <label class="fld">Personalidade<select class="inp" data-cfg="personalidade"><option value="mordomo">Mordomo britânico</option><option value="amigo">Amigo descontraído</option><option value="objetivo">Objetivo e profissional</option></select></label>
       <div class="sl">Humor <input type="range" min="0" max="100" data-cfg="humor"></div>
 
+      <h4>Aparência</h4>
+      <label class="fld">Tema de cores<select class="inp" data-cfg="tema" id="cfgTema"><option value="padrao">Padrão (verde)</option><option value="calma">Calma (azul, verde-água e lavanda)</option></select></label>
+
       <h4>Voz</h4>
       <label class="chk"><input type="checkbox" data-cfg="vozAtiva"> Responder falando</label>
       <label class="fld">Voz<select class="inp" data-cfg="voz" id="cfgVoz"></select></label>
@@ -167,18 +171,19 @@
   <div id="hud">
     <div id="ring">
       <svg viewBox="0 0 180 180" width="180" height="180">
-        <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#3ddc97"/><stop offset="1" stop-color="#f5c84c"/></linearGradient></defs>
+        <defs><linearGradient id="g1" x1="0" x2="1"><stop class="a" offset="0" stop-color="#3ddc97"/><stop class="b" offset="1" stop-color="#f5c84c"/></linearGradient></defs>
         <g id="ticks" class="spin"></g>
         <circle cx="90" cy="90" r="70" fill="none" stroke="#3ddc97" stroke-opacity=".55" stroke-width="2"/>
         <g class="spin2"><circle cx="90" cy="90" r="61" fill="none" stroke="#3ddc97" stroke-width="2" stroke-dasharray="3 7" stroke-opacity=".8"/></g>
         <path d="M 90 26 A 64 64 0 0 1 150 112" fill="none" stroke="url(#g1)" stroke-width="4" stroke-linecap="round" class="spin2"/>
-        <circle cx="90" cy="90" r="50" fill="rgba(61,220,151,.06)" stroke="#3ddc97" stroke-opacity=".35"/>
+        <circle class="fundo" cx="90" cy="90" r="50" fill="rgba(61,220,151,.06)" stroke="#3ddc97" stroke-opacity=".35"/>
       </svg>
       <div id="core">J.A.R.V.I.S.</div>
       <div id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="chips"><span class="chip" id="stChip">● PRONTO</span><span class="chip" id="mdChip">◆ ...</span></div>
     <div class="chips modes"><span class="mode on" data-m="anel">ANEL</span><span class="mode" data-m="onda">ONDA</span><span class="mode" data-m="nucleo">NÚCLEO</span></div>
+    <div class="chips temas" title="Cores do Jarvis"><span class="mode" data-tema="padrao">PADRÃO</span><span class="mode" data-tema="calma">CALMA</span></div>
     <div id="iaUso" title="IA que está respondendo agora"><small>IA EM USO</small><b id="iaNome">…</b><span id="iaModelo"></span></div>
     <div id="think">● esperando você…</div>
     <div class="tg" data-t="maosLivres">MÃOS LIVRES <em>off</em></div>
