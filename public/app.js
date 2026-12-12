@@ -103,12 +103,16 @@ const TEMAS = {
     tipos: { nucleo: '#3ddc97', pasta: '#f5c84c', sistema: '#ff9a4d', nota: '#5ee6a8', skill: '#4ea8ff', tag: '#ff6fae', conversa: '#9b8cff', fantasma: '#5d6f86' },
     fios: { foco: [61, 220, 151, 0.8], on: [70, 200, 150, 0.2], off: [70, 120, 170, 0.06] }, pulso: [180, 255, 220],
   },
-  // Calma: azul-noite no fundo, azul-céu no anel, verde-água nas respostas e lavanda nos detalhes e no mapa.
-  calma: {
-    fundo: '#0F1B2D', destaque: '#B8A9D9',
-    tipos: { nucleo: '#B8A9D9', pasta: '#E3CFA3', sistema: '#E4A99A', nota: '#8FD1C3', skill: '#7FB3D5', tag: '#D9A9C8', conversa: '#A79FDB', fantasma: '#5A6B82' },
-    fios: { foco: [184, 169, 217, 0.8], on: [150, 170, 215, 0.22], off: [127, 150, 190, 0.07] }, pulso: [225, 218, 245],
-  },
+  // Oceano, Aurora e Lagoa: temas vivos e tranquilos.
+  oceano: { fundo: '#0A1A2F', destaque: '#4FC3F7',
+    tipos: { nucleo: '#4FC3F7', pasta: '#FFD166', sistema: '#FF9F7A', nota: '#2DD4BF', skill: '#60A5FA', tag: '#F472B6', conversa: '#A78BFA', fantasma: '#5B7390' },
+    fios: { foco: [79, 195, 247, 0.85], on: [79, 195, 247, 0.24], off: [90, 140, 190, 0.08] }, pulso: [200, 240, 255] },
+  aurora: { fundo: '#0B1530', destaque: '#C084FC',
+    tipos: { nucleo: '#C084FC', pasta: '#FBBF24', sistema: '#FB923C', nota: '#34D399', skill: '#38BDF8', tag: '#F0ABFC', conversa: '#818CF8', fantasma: '#5D6890' },
+    fios: { foco: [192, 132, 252, 0.85], on: [56, 189, 248, 0.24], off: [100, 120, 200, 0.08] }, pulso: [235, 215, 255] },
+  lagoa: { fundo: '#071F24', destaque: '#2EC4B6',
+    tipos: { nucleo: '#2EC4B6', pasta: '#FCD34D', sistema: '#FDA4AF', nota: '#5EEAD4', skill: '#7DD3FC', tag: '#F9A8D4', conversa: '#93C5FD', fantasma: '#4E7A80' },
+    fios: { foco: [46, 196, 182, 0.85], on: [94, 234, 212, 0.24], off: [80, 150, 160, 0.08] }, pulso: [200, 255, 245] },
 };
 let tema = 'padrao', FIO = {}, PULSO = [];
 function aplicarTema(t) {

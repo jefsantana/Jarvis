@@ -12,17 +12,10 @@
   --mono:'JetBrains Mono',ui-monospace,monospace;
   --rail:64px; --sidew:310px; --left:calc(var(--rail) + var(--sidew) + 28px);
 }
-/* Tema Calma: azul-noite, azul-céu suave, verde-água e lavanda, com pouca saturação */
-:root[data-tema="calma"]{
-  --bg:#0F1B2D; --glow:#17283F; --panel:rgba(22,37,58,.84); --line-rgb:127,179,213; --line:rgba(var(--line-rgb),.18);
-  --text:#E6EDF3; --muted:#93A5B9; --amber:#E6C98A; --coral:#E8907F; --blue:#7FB3D5;
-  --acc:#7FB3D5; --acc-rgb:127,179,213; --acc-txt:#E3F0F9; --on-acc:#0F1B2D;
-  --ok:#6FC3B2; --ok-rgb:111,195,178;
-  --ring:#7FB3D5; --ring-rgb:127,179,213; --ring2:#B8A9D9; --core-txt:#EAF3FA; --n1:#EEF5FB; --n3:#2E4C6B;
-  --det:#B8A9D9; --det-rgb:184,169,217;
-  --surf0:#0C1828; --surf:#12223A; --surf2:#152841; --surf3:#14253C; --hud-rgb:19,35,57; --chip:#1A2E48; --chip-rgb:26,46,72;
-  --edge:#2E4A68; --edge2:#33506F; --edge3:#2A4360; --edge4:#4A6888; --sw-off:#25394F;
-}
+/* Temas Oceano, Aurora e Lagoa: cores vivas e tranquilas */
+:root[data-tema="oceano"]{--bg:#0A1A2F;--glow:#13314F;--panel:rgba(14,34,58,.84);--line-rgb:79,195,247;--line:rgba(var(--line-rgb),.22);--text:#EAF4FF;--muted:#9FB8D0;--blue:#4FC3F7;--acc:#4FC3F7;--acc-rgb:79,195,247;--acc-txt:#E1F5FE;--on-acc:#0A1A2F;--ok:#2DD4BF;--ok-rgb:45,212,191;--ring:#4FC3F7;--ring-rgb:79,195,247;--ring2:#2DD4BF;--core-txt:#fff;--n1:#fff;--n3:#2A5578;--det:#A78BFA;--det-rgb:167,139,250;--surf0:#081628;--surf:#0E2440;--surf2:#122B4A;--surf3:#102844;--hud-rgb:22,53,87;--chip:#163557;--chip-rgb:22,53,87;--edge:#2A5578;--edge2:#2A5578;--edge3:#2A5578;--edge4:#2A5578;--sw-off:#163557;--amber:#F5C84C;--coral:#FF8A7A}
+:root[data-tema="aurora"]{--bg:#0B1530;--glow:#1C2558;--panel:rgba(20,28,64,.84);--line-rgb:56,189,248;--line:rgba(var(--line-rgb),.22);--text:#EEF2FF;--muted:#A5B0D6;--blue:#38BDF8;--acc:#38BDF8;--acc-rgb:56,189,248;--acc-txt:#E0F2FE;--on-acc:#0B1530;--ok:#34D399;--ok-rgb:52,211,153;--ring:#38BDF8;--ring-rgb:56,189,248;--ring2:#C084FC;--core-txt:#fff;--n1:#fff;--n3:#34407A;--det:#F0ABFC;--det-rgb:240,171,252;--surf0:#0A1229;--surf:#121C42;--surf2:#17224D;--surf3:#141F47;--hud-rgb:29,42,92;--chip:#1D2A5C;--chip-rgb:29,42,92;--edge:#34407A;--edge2:#34407A;--edge3:#34407A;--edge4:#34407A;--sw-off:#1D2A5C;--amber:#F5C84C;--coral:#FF8A7A}
+:root[data-tema="lagoa"]{--bg:#071F24;--glow:#0E3A40;--panel:rgba(10,44,50,.84);--line-rgb:46,196,182;--line:rgba(var(--line-rgb),.22);--text:#E8FBF8;--muted:#97C2BC;--blue:#2EC4B6;--acc:#2EC4B6;--acc-rgb:46,196,182;--acc-txt:#D9FFFA;--on-acc:#071F24;--ok:#5EEAD4;--ok-rgb:94,234,212;--ring:#2EC4B6;--ring-rgb:46,196,182;--ring2:#7DD3FC;--core-txt:#fff;--n1:#fff;--n3:#22606A;--det:#93C5FD;--det-rgb:147,197,253;--surf0:#06191D;--surf:#0B2C31;--surf2:#0F343A;--surf3:#0D3036;--hud-rgb:18,64,72;--chip:#124048;--chip-rgb:18,64,72;--edge:#22606A;--edge2:#22606A;--edge3:#22606A;--edge4:#22606A;--sw-off:#124048;--amber:#F5C84C;--coral:#FF8A7A}
 /* anel do HUD segue o tema (os traços vêm do JS com a cor padrão; o CSS manda) */
 #ring circle,#ticks line{stroke:var(--ring)}
 #ring circle.fundo{fill:rgba(var(--ring-rgb),.06)}
@@ -177,10 +170,6 @@ textarea.inp{resize:vertical;line-height:1.5}
 .st-pensando .spin2{animation-duration:1.4s}
 .st-ouvindo #ring svg,.st-ouvindo #wave{filter:hue-rotate(-140deg) saturate(1.5)}
 .st-pensando #ring svg{filter:hue-rotate(-95deg)}
-/* no Calma, ouvindo fica coral suave e pensando fica lavanda */
-:root[data-tema="calma"] .st-ouvindo #core{filter:hue-rotate(165deg) saturate(1.1)}
-:root[data-tema="calma"] .st-ouvindo #ring svg,:root[data-tema="calma"] .st-ouvindo #wave{filter:hue-rotate(165deg) saturate(1.1)}
-:root[data-tema="calma"] .st-pensando #ring svg{filter:hue-rotate(55deg)}
 @keyframes pulse{50%{transform:scale(1.12)}}
 .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .chip{font:600 10.5px var(--mono);letter-spacing:.08em;padding:4px 9px;border-radius:20px;border:1px solid rgba(var(--acc-rgb),.5);color:var(--acc);background:rgba(var(--acc-rgb),.07);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

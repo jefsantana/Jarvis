@@ -83,7 +83,7 @@ test('a nota Perfil é o centro do mapa', () => {
 
 test('temas: cada tema do config tem cores na tela, no mapa e em Configurações', async () => {
   const { TEMAS, PADRAO } = await import('../lib/config.js');
-  assert.ok(TEMAS.includes('calma'));
+  assert.ok(['oceano', 'aurora', 'lagoa'].every((t) => TEMAS.includes(t)));
   assert.ok(TEMAS.includes(PADRAO.tema));
   const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public');
   const css = fs.readFileSync(path.join(raiz, 'style.css'), 'utf8');
