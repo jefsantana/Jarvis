@@ -29,7 +29,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 
 | | |
 |---|---|
-| 🧠 **Cérebro em 3D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. |
+| 🧠 **Cérebro em 3D ou 2D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. O botão **Ver em 2D** troca por um mapa plano mais leve, bom para computador fraco ou celular, e o Jarvis lembra a escolha. O filtro mostra quantas notas há de cada tipo. |
 | 🗣️ **Conversa por voz** | Microfone do navegador, resposta falada com vozes neurais grátis da Microsoft e modo mãos livres com palavra de ativação ("Jarvis, o que tenho amanhã?"). |
 | 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. |
 | ⏰ **Lembretes e contas** | Entende datas faladas em português ("amanhã às 10", "dia 15", "daqui a 20 minutos"), avisa na hora e cria sozinho a conta do mês seguinte quando você paga a atual. |
@@ -37,7 +37,9 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 🤖 **IA com reservas** | Gemini primeiro e, se ele falhar, Groq, Mistral ou OpenAI. O quadro **IA EM USO** mostra quem respondeu. Sem nenhuma chave, ele funciona no modo local. |
 | 📅 **Gmail e Agenda** | Lê os compromissos do dia e os e-mails não lidos. Nunca envia, apaga ou muda nada. |
 | 📱 **Celular** | Abre pela rede Wi-Fi de casa, protegido por PIN. |
-| 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Troque nos botões embaixo do anel ou em Ajustes > Aparência; a tela e o mapa 3D mudam juntos. |
+| 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Todos usam o mesmo fundo preto; muda só a cor de destaque do anel, das respostas e do mapa. Troque nos botões embaixo do anel ou em Ajustes > Aparência. |
+| ⌨️ **Atalhos** | Barra embaixo do chat com Falar, Nova nota, Lembrete, Bom dia e Tela cheia. |
+| 🛰️ **Modos** | Painel à direita do anel: **Câmera** (só liga quando você pede, mostra uma prévia e não grava nem envia nada), **Holograma** (efeito no anel e no mapa), **Foco** (esconde os painéis e deixa só o mapa e o anel; Esc sai) e **Reflexos** (brilho extra). No celular, abra pelo atalho Modos. |
 
 ## Como funciona
 

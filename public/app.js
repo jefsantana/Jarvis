@@ -89,6 +89,12 @@ let rep = 100, dist = 38, mostrarNomes = true, girarSozinho = true;
 const escondidos = new Set(['conversa']);
 const guardado = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let qualidade = guardado.get('jarvis.qualidade3d') || 'alta', modoVista = 'orbita';
+// Mapa 2D (mais leve) ou 3D. O 2D é desenhado no canvas dos nomes, sem WebGL.
+let dim = guardado.get('jarvis.dimensao') === '2d' ? '2d' : '3d', semTres = false, loopLigado = false;
+const v2 = { x: 0, y: 0, k: 1 }; let tw2 = null;
+// Modos do painel da direita (câmera, holograma, foco e reflexos). A câmera nunca liga sozinha ao abrir.
+const modos = (() => { try { return { holo: false, focoTela: false, reflexos: false, ...JSON.parse(guardado.get('jarvis.modos') || '{}'), camera: false }; } catch { return { holo: false, focoTela: false, reflexos: false, camera: false }; } })();
+const mapaOk = () => !!renderer || dim === '2d';
 let THREE = null, renderer = null, camera = null, alvo = null, malhaNos, malhaPulsos, malhaFios, UN, UF, V3, tmp = null;
 let maxBuf = { w: 8192, h: 8192 }, raioMapa = 400, centroTela = { x: 0, y: 0 };
 const esf = { r: 900, th: 0.55, ph: 1.2 };
@@ -103,14 +109,14 @@ const TEMAS = {
     tipos: { nucleo: '#3ddc97', pasta: '#f5c84c', sistema: '#ff9a4d', nota: '#5ee6a8', skill: '#4ea8ff', tag: '#ff6fae', conversa: '#9b8cff', fantasma: '#5d6f86' },
     fios: { foco: [61, 220, 151, 0.8], on: [70, 200, 150, 0.2], off: [70, 120, 170, 0.06] }, pulso: [180, 255, 220],
   },
-  // Oceano, Aurora e Lagoa: temas vivos e tranquilos.
-  oceano: { fundo: '#0A1A2F', destaque: '#4FC3F7',
+  // Oceano, Aurora e Lagoa: mesmo fundo preto do Padrão; só mudam as cores de destaque, do anel e do mapa.
+  oceano: { fundo: '#060a13', destaque: '#4FC3F7',
     tipos: { nucleo: '#4FC3F7', pasta: '#FFD166', sistema: '#FF9F7A', nota: '#2DD4BF', skill: '#60A5FA', tag: '#F472B6', conversa: '#A78BFA', fantasma: '#5B7390' },
     fios: { foco: [79, 195, 247, 0.85], on: [79, 195, 247, 0.24], off: [90, 140, 190, 0.08] }, pulso: [200, 240, 255] },
-  aurora: { fundo: '#0B1530', destaque: '#C084FC',
+  aurora: { fundo: '#060a13', destaque: '#C084FC',
     tipos: { nucleo: '#C084FC', pasta: '#FBBF24', sistema: '#FB923C', nota: '#34D399', skill: '#38BDF8', tag: '#F0ABFC', conversa: '#818CF8', fantasma: '#5D6890' },
     fios: { foco: [192, 132, 252, 0.85], on: [56, 189, 248, 0.24], off: [100, 120, 200, 0.08] }, pulso: [235, 215, 255] },
-  lagoa: { fundo: '#071F24', destaque: '#2EC4B6',
+  lagoa: { fundo: '#060a13', destaque: '#2EC4B6',
     tipos: { nucleo: '#2EC4B6', pasta: '#FCD34D', sistema: '#FDA4AF', nota: '#5EEAD4', skill: '#7DD3FC', tag: '#F9A8D4', conversa: '#93C5FD', fantasma: '#4E7A80' },
     fios: { foco: [46, 196, 182, 0.85], on: [94, 234, 212, 0.24], off: [80, 150, 160, 0.08] }, pulso: [200, 255, 245] },
 };
@@ -138,26 +144,27 @@ const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const NOS_VS = `
 attribute vec3 aPos;attribute vec3 aCol;attribute float aSize;attribute float aA;attribute float aGlow;attribute float aRing;
-uniform float uFogA;uniform float uFogB;
+uniform float uFogA;uniform float uFogB;uniform float uBrilho;
 varying vec2 vUv;varying vec3 vCol;varying float vA;varying float vGlow;varying float vRing;
 void main(){
   vec4 mv=modelViewMatrix*vec4(aPos,1.0);
   float dist=-mv.z;
   float fog=clamp(1.0-(dist-uFogA)/uFogB,0.22,1.0);
   float nearF=smoothstep(2.0,12.0,dist);
-  float q=aGlow>0.0?2.5:1.6;
+  float q=(aGlow>0.0||uBrilho>0.5)?2.5:1.6;
   mv.xy+=position.xy*aSize*q;
   vUv=position.xy*q;
   vCol=aCol;vA=aA*fog*nearF;vGlow=aGlow;vRing=aRing;
   gl_Position=projectionMatrix*mv;
 }`;
 const NOS_FS = `
+uniform float uBrilho;
 varying vec2 vUv;varying vec3 vCol;varying float vA;varying float vGlow;varying float vRing;
 void main(){
   float d=length(vUv);
   float aa=max(fwidth(d),0.0001)*1.2;
   float core=1.0-smoothstep(1.0-aa,1.0+aa,d);
-  float glow=vGlow*0.22*(1.0-smoothstep(0.9,2.35,d));
+  float glow=(vGlow*0.22+uBrilho*0.3)*(1.0-smoothstep(0.9,2.35,d));
   vec3 hi=mix(vCol,vec3(1.0),0.2*(1.0-smoothstep(0.0,0.95,length(vUv-vec2(-0.38,0.38)))));
   float a=core+glow*(1.0-core);
   vec3 rgb=(hi*core+vCol*glow*(1.0-core))/max(a,0.0001);
@@ -169,7 +176,7 @@ void main(){
 }`;
 const FIOS_VS = `
 attribute vec3 aA;attribute vec3 aB;attribute vec4 aC;attribute float aW;
-uniform vec2 uRes;uniform float uPR;uniform float uNear;uniform float uFogA;uniform float uFogB;
+uniform vec2 uRes;uniform float uPR;uniform float uNear;uniform float uFogA;uniform float uFogB;uniform float uBrilho;
 varying vec4 vC;varying float vPx;varying float vHalf;
 void main(){
   vec4 a=modelViewMatrix*vec4(aA,1.0);
@@ -190,7 +197,7 @@ void main(){
   c.xy+=nrm*position.y*w/uRes*c.w;
   float dist=-(first?a.z:b.z);
   float fog=clamp(1.0-(dist-uFogA)/uFogB,0.22,1.0);
-  vC=vec4(aC.rgb,aC.a*fog*min(aW*uPR,1.0));
+  vC=vec4(aC.rgb,min(1.0,aC.a*fog*min(aW*uPR,1.0)*(1.0+uBrilho*0.8)));
   vPx=position.y*w*0.5;vHalf=core*0.5;
   gl_Position=c;
 }`;
@@ -205,12 +212,17 @@ void main(){
 import('/vendor/three.module.js')
   .catch(() => import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'))
   .then((m) => { THREE = m; iniciarMapa(); })
-  .catch(() => toast('Não consegui carregar o mapa 3D. Rode npm install e reinicie o Jarvis.', 8000));
+  .catch(() => { semTres = true; dim = '2d'; toast('Não consegui carregar o 3D (rode npm install e reinicie o Jarvis). Mostrando o mapa em 2D.', 8000); iniciarLoop(); });
+function iniciarLoop() {
+  if (loopLigado) return;
+  loopLigado = true; aplicarDim(); redimensionar();
+  requestAnimationFrame(quadro);
+}
 
 function iniciarMapa() {
   V3 = THREE.Vector3; alvo = new V3(); tmp = new V3();
   try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, depth: false, stencil: false, powerPreference: 'high-performance' }); }
-  catch { renderer = null; toast('Seu navegador não liberou o 3D (WebGL). Ative a aceleração de hardware.', 8000); return; }
+  catch { renderer = null; semTres = true; dim = '2d'; toast('Seu navegador não liberou o 3D (WebGL). Mostrando o mapa em 2D.', 8000); iniciarLoop(); return; }
   renderer.setClearColor(0x000000, 0);
   const gl = renderer.getContext();
   const dims = gl.getParameter(gl.MAX_VIEWPORT_DIMS) || [8192, 8192], rb = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 8192;
@@ -219,8 +231,8 @@ function iniciarMapa() {
   camera = new THREE.PerspectiveCamera(55, 1, 1, 9000);
   const quad = (xs) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(xs, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
   const mat = (vs, fs, u) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u, transparent: true, depthTest: false, depthWrite: false });
-  UF = { uRes: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 }, uNear: { value: 1.5 }, uFogA: { value: 500 }, uFogB: { value: 700 } };
-  UN = { uFogA: { value: 500 }, uFogB: { value: 700 } };
+  UF = { uRes: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 }, uNear: { value: 1.5 }, uFogA: { value: 500 }, uFogB: { value: 700 }, uBrilho: { value: modos.reflexos ? 1 : 0 } };
+  UN = { uFogA: { value: 500 }, uFogB: { value: 700 }, uBrilho: UF.uBrilho };
   malhaFios = new THREE.Mesh(quad([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), mat(FIOS_VS, FIOS_FS, UF));
   malhaPulsos = new THREE.Mesh(quad([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), mat(NOS_VS, NOS_FS, UN));
   malhaNos = new THREE.Mesh(quad([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), mat(NOS_VS, NOS_FS, UN));
@@ -233,7 +245,7 @@ function iniciarMapa() {
   if ('ResizeObserver' in window) new ResizeObserver(() => redimensionar()).observe(app);
   const c = centro(); raioMapa = espalhamento(c); esf.r = raioMapa * 2.6; alvo.copy(c); aplicarOrbita();
   $$('.qb').forEach((b) => b.classList.toggle('on', b.dataset.q === qualidade));
-  requestAnimationFrame(quadro);
+  iniciarLoop();
 }
 // cria (ou aumenta) os buffers quando o número de notas muda
 function prepararBuffers() {
@@ -265,6 +277,7 @@ function pixelDesejado() {
 }
 function areaLivre() {
   const r = app.getBoundingClientRect();
+  if (modos.focoTela) return isMobile() ? { x0: 0, x1: r.width, y0: 60, y1: r.height - 20 } : { x0: 10, x1: r.width - ($('#hud').offsetWidth + 40), y0: 50, y1: r.height - 20 };
   if (isMobile()) return { x0: 0, x1: r.width, y0: 60, y1: r.height - 230 };
   const side = $('#side'), esq = app.classList.contains('sideclosed') ? $('#rail').getBoundingClientRect().right : side.getBoundingClientRect().right;
   const dir = r.width - ($('#hud').offsetWidth + 40);
@@ -273,11 +286,11 @@ function areaLivre() {
 function redimensionar() {
   W = Math.max(1, app.clientWidth); H = Math.max(1, app.clientHeight); DPR = window.devicePixelRatio || 1;
   lab.width = Math.round(W * DPR); lab.height = Math.round(H * DPR);
+  const a = areaLivre();
+  centroTela = { x: (a.x0 + a.x1) / 2 - W / 2, y: (a.y0 + a.y1) / 2 - H / 2 };
   if (!renderer) return;
   PR = Math.min(pixelDesejado(), maxBuf.w / W, maxBuf.h / H, 8);
   renderer.setPixelRatio(PR); renderer.setSize(W, H, false);
-  const a = areaLivre();
-  centroTela = { x: (a.x0 + a.x1) / 2 - W / 2, y: (a.y0 + a.y1) / 2 - H / 2 };
   camera.aspect = W / H;
   camera.setViewOffset(W, H, -centroTela.x, -centroTela.y, W, H);
   camera.updateProjectionMatrix();
@@ -346,6 +359,7 @@ function passo() {
   for (const n of nodes) {
     n.vx -= n.x * 0.004 * alpha; n.vy -= n.y * 0.004 * alpha; n.vz -= n.z * 0.004 * alpha;
     n.vx *= 0.82; n.vy *= 0.82; n.vz *= 0.82;
+    if (dim === '2d') { n.vz = 0; n.z *= 0.8; }
     const s = Math.hypot(n.vx, n.vy, n.vz); if (s > 30) { n.vx *= 30 / s; n.vy *= 30 / s; n.vz *= 30 / s; }
     n.x += n.vx; n.y += n.vy; n.z += n.vz;
   }
@@ -363,11 +377,13 @@ const frente = () => new V3(0, 0, -1).applyQuaternion(camera.quaternion);
 const olhandoPara = () => (modoVista === 'orbita' ? alvo.clone() : camera.position.clone().addScaledVector(frente(), 150));
 function irPara(p, olhar, ms) { tw = { t: performance.now(), ms: ms || 950, p0: camera.position.clone(), l0: olhandoPara(), p1: p.clone(), l1: olhar.clone() }; }
 function voarNo(n) {
+  if (dim === '2d') { if (n) centrar2D(n); return; }
   if (!renderer || !n) return;
   const p = pos(n); let d = camera.position.clone().sub(p); if (d.lengthSq() < 1) d.set(0, 0.3, 1); d.normalize();
   irPara(p.clone().addScaledVector(d, grandeNo(n) ? 150 : 85), p); mexeuCamera = false;
 }
 function ajustar() {
+  if (dim === '2d') { ajustar2D(); return; }
   if (!renderer || !nodes.length) return;
   const c = centro(), r = espalhamento(c); raioMapa = r;
   const a = areaLivre(), meia = (camera.fov * Math.PI) / 360;
@@ -380,7 +396,7 @@ function ajustar() {
 
 // ---------- modos: girar, voar e passeio ----------
 function mudarVista(m) {
-  if (!renderer) return;
+  if (!renderer || dim === '2d') return;
   passeio = null;
   if (m === 'orbita' && modoVista !== 'orbita') { const d = foco ? camera.position.distanceTo(pos(foco)) : Math.max(160, raioMapa * 0.6); alvo.copy(camera.position).addScaledVector(frente(), d); orbitaDaCamera(); }
   if (m !== 'orbita') vooDaCamera();
@@ -413,7 +429,7 @@ const toques = new Map();
 const relativo = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
-  if (!renderer) return;
+  if (!mapaOk()) return;
   cv.setPointerCapture(e.pointerId);
   const p = relativo(e); toques.set(e.pointerId, p); ultimoToque = performance.now();
   if (toques.size === 2) { const [a, b] = [...toques.values()]; pinca = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; arrasto = null; return; }
@@ -421,12 +437,13 @@ cv.addEventListener('pointerdown', (e) => {
   cv.classList.add('drag');
 });
 cv.addEventListener('pointermove', (e) => {
-  if (!renderer) return;
+  if (!mapaOk()) return;
   const p = relativo(e); if (toques.has(e.pointerId)) toques.set(e.pointerId, p);
   if (pinca && toques.size === 2) {
     const [a, b] = [...toques.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     mexeu(); tw = null;
-    if (modoVista === 'orbita') { esf.r = limitar((esf.r * pinca.d) / d, 6, 5000); arrastarMapa(mx - pinca.mx, my - pinca.my); }
+    if (dim === '2d') { zoom2D(d / pinca.d, mx, my); pan2D(mx - pinca.mx, my - pinca.my); }
+    else if (modoVista === 'orbita') { esf.r = limitar((esf.r * pinca.d) / d, 6, 5000); arrastarMapa(mx - pinca.mx, my - pinca.my); }
     else camera.translateZ(-(d - pinca.d) * 1.6);
     pinca.d = d; pinca.mx = mx; pinca.my = my; return;
   }
@@ -434,7 +451,8 @@ cv.addEventListener('pointermove', (e) => {
   const dx = p.x - arrasto.lx, dy = p.y - arrasto.ly; arrasto.lx = p.x; arrasto.ly = p.y;
   if (!arrasto.moveu && Math.hypot(p.x - arrasto.sx, p.y - arrasto.sy) > 4) { arrasto.moveu = true; tw = null; mexeu(); }
   if (!arrasto.moveu) return;
-  if (modoVista === 'orbita') { if (arrasto.mover) arrastarMapa(dx, dy); else { esf.th -= dx * 0.006; esf.ph = limitar(esf.ph - dy * 0.006, 0.05, Math.PI - 0.05); } }
+  if (dim === '2d') pan2D(dx, dy);
+  else if (modoVista === 'orbita') { if (arrasto.mover) arrastarMapa(dx, dy); else { esf.th -= dx * 0.006; esf.ph = limitar(esf.ph - dy * 0.006, 0.05, Math.PI - 0.05); } }
   else { yaw -= dx * 0.0042; pitch = limitar(pitch - dy * 0.0042, -1.5, 1.5); }
 });
 function arrastarMapa(dx, dy) { const k = esf.r * 0.0014, r = new V3(1, 0, 0).applyQuaternion(camera.quaternion), u = new V3(0, 1, 0).applyQuaternion(camera.quaternion); alvo.addScaledVector(r, -dx * k).addScaledVector(u, dy * k); mexeuCamera = true; }
@@ -449,13 +467,15 @@ cv.addEventListener('pointerup', soltar);
 cv.addEventListener('pointercancel', soltar);
 cv.addEventListener('pointerleave', () => { sobre = null; });
 cv.addEventListener('wheel', (e) => {
-  e.preventDefault(); if (!renderer) return; tw = null; mexeu();
-  if (modoVista === 'orbita') esf.r = limitar(esf.r * Math.exp(e.deltaY * 0.0012), 6, 5000); else camera.translateZ(e.deltaY * 0.45);
+  e.preventDefault(); if (!mapaOk()) return; tw = null; mexeu();
+  if (dim === '2d') { const p = relativo(e); zoom2D(Math.exp(-e.deltaY * 0.0012), p.x, p.y); }
+  else if (modoVista === 'orbita') esf.r = limitar(esf.r * Math.exp(e.deltaY * 0.0012), 6, 5000); else camera.translateZ(e.deltaY * 0.45);
 }, { passive: false });
 const TECLAS = ['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'];
 window.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
-  if (!renderer || (viewAtual !== 'cerebro' && !app.classList.contains('sideclosed') && isMobile())) return;
+  if (e.key === 'Escape' && modos.focoTela) { ligarModo('focoTela', false); return; }
+  if (!renderer || dim === '2d' || (viewAtual !== 'cerebro' && !app.classList.contains('sideclosed') && isMobile())) return;
   const k = e.key.toLowerCase();
   if (TECLAS.includes(k)) { teclas.add(k); if (k.startsWith('arrow')) e.preventDefault(); if (k !== 'shift') { tw = null; mexeu(); if (modoVista !== 'voar') mudarVista('voar'); } }
 });
@@ -476,6 +496,7 @@ function naTela(n, out) {
   return { x: (out.x / (z * tz * camera.aspect) + 1) * W / 2 + centroTela.x, y: (1 - out.y / (z * tz)) * H / 2 + centroTela.y, z, r: (raioMundo(n) * (H / 2)) / (tz * z) };
 }
 function pegar(px, py) {
+  if (dim === '2d') return pegar2D(px, py);
   if (!renderer) return null;
   const t = new V3(); let melhor = null, bz = 1e9;
   for (const n of nodes) {
@@ -492,10 +513,15 @@ let ultimo = t0, quadros = 0, fpsT = t0;
 function quadro(agora) {
   requestAnimationFrame(quadro);
   const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora;
-  passo(); moverCamera(dt, agora); encherBuffers(agora);
-  renderer.render(malhaNos.userData.cena, camera); escreverNomes();
+  passo();
+  if (dim === '2d' || !renderer) { mover2D(dt, agora); desenhar2D(agora); }
+  else { moverCamera(dt, agora); encherBuffers(agora); renderer.render(malhaNos.userData.cena, camera); escreverNomes(); }
   quadros++;
-  if (agora - fpsT > 1000) { $('#qInfo').textContent = `${NOME_Q[qualidade]} · ${UF.uRes.value.x}×${UF.uRes.value.y} · ${Math.round((quadros * 1000) / (agora - fpsT))} fps`; quadros = 0; fpsT = agora; }
+  if (agora - fpsT > 1000) {
+    const fps = Math.round((quadros * 1000) / (agora - fpsT));
+    $('#qInfo').textContent = dim === '2d' || !renderer ? `2D · ${fps} fps` : `${NOME_Q[qualidade]} · ${UF.uRes.value.x}×${UF.uRes.value.y} · ${fps} fps`;
+    quadros = 0; fpsT = agora;
+  }
 }
 function moverCamera(dt, agora) {
   if (tw) {
@@ -580,6 +606,117 @@ function escreverNomes() {
   lctx.globalAlpha = 1;
 }
 
+// ---------- mapa 2D (mais leve: canvas comum, sem WebGL) ----------
+const meioX = () => W / 2 + centroTela.x, meioY = () => H / 2 + centroTela.y;
+const rgba = (c, a) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
+function pan2D(dx, dy) { v2.x -= dx / v2.k; v2.y -= dy / v2.k; tw2 = null; mexeuCamera = true; }
+function zoom2D(f, px, py) {
+  const cx = meioX(), cy = meioY(), wx = (px - cx) / v2.k + v2.x, wy = (py - cy) / v2.k + v2.y;
+  v2.k = limitar(v2.k * f, 0.05, 12); v2.x = wx - (px - cx) / v2.k; v2.y = wy - (py - cy) / v2.k; tw2 = null; mexeuCamera = true;
+}
+function irPara2D(x, y, k, ms) { tw2 = { t: performance.now(), ms: ms || 800, de: { ...v2 }, para: { x, y, k } }; }
+function centrar2D(n) { irPara2D(n.x, n.y, Math.max(v2.k, 1.3)); mexeuCamera = false; }
+function ajustar2D() {
+  const vis = nodes.filter(visivel); if (!vis.length) return;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const n of vis) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
+  const a = areaLivre(), k = limitar(Math.min((a.x1 - a.x0 - 40) / Math.max(40, x1 - x0), (a.y1 - a.y0 - 40) / Math.max(40, y1 - y0)), 0.05, 4);
+  irPara2D((x0 + x1) / 2, (y0 + y1) / 2, k, 900); mexeuCamera = true;
+}
+function mover2D(dt, agora) {
+  if (tw2) {
+    const p = Math.min(1, (agora - tw2.t) / tw2.ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    v2.x = tw2.de.x + (tw2.para.x - tw2.de.x) * e; v2.y = tw2.de.y + (tw2.para.y - tw2.de.y) * e;
+    v2.k = tw2.de.k * Math.pow(tw2.para.k / tw2.de.k, e);
+    if (p >= 1) tw2 = null;
+  } else if (foco && !mexeuCamera && !caminho) {
+    const f = 1 - Math.exp(-dt * 4); v2.x += (foco.x - v2.x) * f; v2.y += (foco.y - v2.y) * f;
+  }
+}
+function pegar2D(px, py) {
+  let melhor = null, bd = 1e9;
+  for (const n of nodes) {
+    const s = n._s; if (!s || !visivel(n) || (modoFoco && (foco || caminho) && !aceso(n))) continue;
+    const d = Math.hypot(s.x - px, s.y - py); if (d < s.r + 6 && d < bd) { bd = d; melhor = n; }
+  }
+  return melhor;
+}
+function desenhar2D(agora) {
+  const t = (agora - t0) / 1000, temFoco = !!(foco || caminho), k = v2.k, cx = meioX(), cy = meioY(), brilho = modos.reflexos;
+  const X = (n) => (n.x - v2.x) * k + cx, Y = (n) => (n.y - v2.y) * k + cy;
+  lctx.setTransform(DPR, 0, 0, DPR, 0, 0); lctx.clearRect(0, 0, W, H);
+  lctx.lineCap = 'round';
+  // ligações, em três lotes (apagadas, normais e do foco)
+  const lote = { off: [], on: [], foco: [] };
+  for (const l of links) {
+    const a = l.s, b = l.t; if (!visivel(a) || !visivel(b)) continue;
+    const on = caminho ? caminho.has(a) && caminho.has(b) : foco ? a === foco || b === foco : true;
+    if (!on && modoFoco && temFoco) continue;
+    (on && temFoco ? lote.foco : on ? lote.on : lote.off).push(l);
+  }
+  for (const [nome, larg] of [['off', 1], ['on', 1], ['foco', 1.6]]) {
+    const arr = lote[nome]; if (!arr.length) continue;
+    const c = FIO[nome]; lctx.strokeStyle = rgba(c, Math.min(1, c[3] * (brilho ? 1.8 : 1))); lctx.lineWidth = larg;
+    if (brilho && nome !== 'off') { lctx.shadowColor = rgba(c, 0.9); lctx.shadowBlur = 6; } else lctx.shadowBlur = 0;
+    lctx.beginPath();
+    for (const l of arr) { lctx.moveTo(X(l.s), Y(l.s)); lctx.lineTo(X(l.t), Y(l.t)); }
+    lctx.stroke();
+  }
+  lctx.shadowBlur = 0;
+  // pulsos andando pelas ligações
+  if (pulsos) {
+    lctx.fillStyle = rgba(PULSO, 0.9); lctx.beginPath();
+    for (const l of temFoco ? lote.foco : lote.on) {
+      if (!(l.ph < 0.22 || temFoco)) continue;
+      const p = (t * 0.35 + l.ph * 7) % 1, x = X(l.s) + (X(l.t) - X(l.s)) * p, y = Y(l.s) + (Y(l.t) - Y(l.s)) * p;
+      lctx.moveTo(x + 1.7, y); lctx.arc(x, y, 1.7, 0, 6.2832);
+    }
+    lctx.fill();
+  }
+  // pontos
+  const escala = limitar(Math.sqrt(k * 1.5), 0.55, 2.4);
+  for (const n of nodes) {
+    n._s = null;
+    if (!visivel(n) || (modoFoco && temFoco && !aceso(n))) continue;
+    const x = X(n), y = Y(n), r = Math.max(1.6, raio(n) * escala);
+    if (x < -r - 60 || x > W + r + 60 || y < -r - 60 || y > H + r + 60) continue;
+    n._s = { x, y, r };
+    const c = TIPOS[n.tipo].c;
+    lctx.globalAlpha = (aceso(n) ? 1 : 0.12) * (n.tipo === 'fantasma' ? 0.8 : 1);
+    if (brilho || grandeNo(n) || n === foco || n === sobre) { lctx.shadowColor = c; lctx.shadowBlur = brilho ? 18 : 10; } else lctx.shadowBlur = 0;
+    lctx.fillStyle = c; lctx.beginPath(); lctx.arc(x, y, r, 0, 6.2832); lctx.fill();
+    if (n === foco || n === foco2) { lctx.shadowBlur = 0; lctx.strokeStyle = '#ffffff'; lctx.lineWidth = 1.6; lctx.beginPath(); lctx.arc(x, y, r * 1.38, 0, 6.2832); lctx.stroke(); }
+  }
+  lctx.globalAlpha = 1;
+  // nomes
+  lctx.textAlign = 'center'; lctx.shadowColor = 'rgba(3,6,12,.95)'; lctx.shadowBlur = 4;
+  for (const n of nodes) {
+    const s = n._s; if (!s || !aceso(n)) continue;
+    if ((n.tipo === 'fantasma' || n.tipo === 'conversa') && n !== sobre && n !== foco && !temFoco) continue;
+    if (!((mostrarNomes && grandeNo(n)) || temFoco || n === sobre || k > 1.8)) continue;
+    lctx.fillStyle = n === foco ? '#ffffff' : '#e7f0fa';
+    lctx.font = `${grandeNo(n) || n === foco ? 600 : 500} ${n === foco ? 12.5 : grandeNo(n) ? 12 : 11}px Inter, system-ui, sans-serif`;
+    lctx.fillText(n.nome, s.x, s.y + s.r + 13);
+  }
+  lctx.shadowBlur = 0;
+}
+function aplicarDim() {
+  app.classList.toggle('d2', dim === '2d');
+  const b = $('#bDim');
+  if (b) { b.textContent = dim === '2d' ? 'Ver em 3D' : 'Ver em 2D'; b.title = semTres ? 'O 3D não está disponível neste navegador' : dim === '2d' ? 'Voltar para o mapa 3D' : 'Trocar para o mapa plano, mais leve'; }
+}
+function mudarDimensao(d) {
+  if (d === '3d' && !renderer) { toast('O 3D não está disponível neste navegador. O mapa continua em 2D.'); return; }
+  if (d === dim) return;
+  if (d === '2d') { passeio = null; tw = null; if (renderer && modoVista !== 'orbita') mudarVista('orbita'); }
+  else { for (const n of nodes) { n.z = (Math.random() - 0.5) * 140; n.vz = 0; } }
+  dim = d; guardado.set('jarvis.dimensao', d);
+  alpha = Math.max(alpha, 0.7); sobre = null;
+  aplicarDim(); redimensionar();
+  setTimeout(ajustar, 900);
+}
+$('#bDim').onclick = () => mudarDimensao(dim === '2d' ? '3d' : '2d');
+
 // inspetor
 const insp = $('#insp');
 function inspetorVazio() {
@@ -626,11 +763,15 @@ function montarHubs() {
 }
 function montarFiltro() {
   const el = $('#fls'); el.innerHTML = '';
+  const vistos = nodes.filter(visivel).length;
+  $('#flTotal').textContent = vistos === nodes.length ? `${nodes.length} pontos` : `${vistos} de ${nodes.length} pontos`;
+  $('#flTotal').title = `${nodes.filter((n) => n.nota).length} notas e ${links.length} ligações no cérebro`;
   for (const k in TIPOS) {
     const c = nodes.filter((n) => n.tipo === k).length; if (!c) continue;
     const d = document.createElement('div'); d.className = 'fl' + (escondidos.has(k) ? ' off' : '');
     d.innerHTML = `<i style="background:${TIPOS[k].c}"></i>${TIPOS[k].n}<em>${c}</em>`;
-    d.onclick = () => { if (k === 'nucleo') return; escondidos.has(k) ? escondidos.delete(k) : escondidos.add(k); d.classList.toggle('off'); sincronizarExibicao(); alpha = Math.max(alpha, 0.5); if (foco && !visivel(foco)) focar(null); };
+    d.title = escondidos.has(k) ? 'Escondido: clique para mostrar' : 'Clique para esconder';
+    d.onclick = () => { if (k === 'nucleo') return; escondidos.has(k) ? escondidos.delete(k) : escondidos.add(k); montarFiltro(); sincronizarExibicao(); alpha = Math.max(alpha, 0.5); if (foco && !visivel(foco)) focar(null); };
     el.appendChild(d);
   }
 }
@@ -680,13 +821,53 @@ $$('.temas .mode').forEach((m) => m.addEventListener('click', () => {
 const modoSalvo = localStorage.getItem('jarvis.modo');
 if (modoSalvo) $(`.mode[data-m="${modoSalvo}"]`)?.click();
 function marcarTg(chave, on) { const g = $(`.tg[data-t="${chave}"]`); if (g) { g.classList.toggle('on', on); g.querySelector('em').textContent = on ? 'on' : 'off'; } }
+const CHAVES_MODOS = ['camera', 'holo', 'focoTela', 'reflexos'];
 $$('.tg').forEach((g) => g.addEventListener('click', async () => {
   const chave = g.dataset.t, on = !g.classList.contains('on');
+  if (CHAVES_MODOS.includes(chave)) { ligarModo(chave, on); return; }
   marcarTg(chave, on);
   if (chave === 'foco') modoFoco = on;
   else if (chave === 'pulsos') pulsos = on;
   else { await salvarConfig({ [chave]: on }); if (chave === 'maosLivres') atualizarEscuta(); }
 }));
+// ---------- painel de modos ----------
+let camStream = null;
+async function ligarCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) { toast('A câmera precisa do Chrome ou do Edge, em http://localhost ou https.'); marcarTg('camera', false); return; }
+  marcarTg('camera', true);
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' }, audio: false });
+    if (!modos.camera) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; return; } // desligou enquanto pedia
+    const v = $('#camVideo'); v.srcObject = camStream; v.play().catch(() => {});
+    $('#cam').hidden = false;
+  } catch (e) {
+    modos.camera = false; marcarTg('camera', false);
+    toast(e && e.name === 'NotAllowedError' ? 'Sem permissão para usar a câmera.' : 'Não encontrei uma câmera neste aparelho.');
+  }
+}
+function desligarCamera() {
+  if (camStream) camStream.getTracks().forEach((t) => t.stop());
+  camStream = null; $('#camVideo').srcObject = null; $('#cam').hidden = true; marcarTg('camera', false);
+}
+function ligarModo(chave, on) {
+  modos[chave] = on; marcarTg(chave, on);
+  if (chave === 'camera') { on ? ligarCamera() : desligarCamera(); return; }
+  guardado.set('jarvis.modos', JSON.stringify({ holo: modos.holo, focoTela: modos.focoTela, reflexos: modos.reflexos }));
+  if (chave === 'holo') app.classList.toggle('holo', on);
+  if (chave === 'reflexos') { app.classList.toggle('reflexos', on); if (UF) UF.uBrilho.value = on ? 1 : 0; }
+  if (chave === 'focoTela') {
+    app.classList.toggle('foco-tela', on);
+    if (on) toast('Modo foco: só o mapa e o anel. Aperte Esc ou o botão no alto para sair.', 3500);
+    setTimeout(() => { redimensionar(); ajustar(); }, 40);
+  }
+}
+$('#camX').onclick = () => ligarModo('camera', false);
+$('#sairFoco').onclick = () => ligarModo('focoTela', false);
+for (const k of ['holo', 'focoTela', 'reflexos']) if (modos[k]) ligarModo(k, true);
+// no celular o painel de modos sai do anel (que fica pequeno) e abre pelo atalho "Modos"
+function lugarDosModos() { const m = $('#modos'), dono = isMobile() ? app : $('#hud'); if (m.parentElement !== dono) dono.appendChild(m); }
+lugarDosModos(); window.addEventListener('resize', lugarDosModos);
+
 // Mostra embaixo do anel qual IA está respondendo. Antes da 1ª resposta, mostra a primeira da fila.
 let iaUsada = null;
 function nomeModelo(id) {
@@ -870,6 +1051,24 @@ async function depoisDaResposta(r) {
 const ask = $('#ask');
 ask.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const v = ask.value; ask.value = ''; perguntar(v); } });
 $('#bSend').onclick = () => { const v = ask.value; ask.value = ''; perguntar(v); };
+// barra de atalhos
+$('#atNota').onclick = () => $('#bNovaNota').click();
+$('#atLem').onclick = () => {
+  abrirView('lembretes', true);
+  const data = $('#fLem [name="data"]'); if (!data.value) data.value = hojeISO();
+  setTimeout(() => $('#fLem [name="texto"]').focus(), 60);
+};
+$('#atBomDia').onclick = () => $('#bBomDia').click();
+$('#atModos').onclick = () => { app.classList.toggle('modos-m'); $('#atModos').classList.toggle('on', app.classList.contains('modos-m')); };
+const telaCheia = () => document.fullscreenElement || document.webkitFullscreenElement;
+$('#atTela').onclick = async () => {
+  try {
+    if (telaCheia()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; if (!f) throw new Error(); await f.call(el); }
+  } catch { toast('Este navegador não deixa usar tela cheia. No iPhone, use "Adicionar à Tela de Início".'); }
+};
+const marcarTela = () => { const on = !!telaCheia(); $('#atTela').classList.toggle('on', on); $('#atTela span').textContent = on ? 'Sair da tela cheia' : 'Tela cheia'; setTimeout(redimensionar, 60); };
+document.addEventListener('fullscreenchange', marcarTela); document.addEventListener('webkitfullscreenchange', marcarTela);
 $$('#quick .q').forEach((q) => q.addEventListener('click', () => {
   const t = q.textContent;
   if (t.endsWith('...') || t.endsWith(': ')) { ask.value = t.replace(/\.\.\.$/, ''); ask.focus(); }
