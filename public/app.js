@@ -57,6 +57,7 @@ function abrirView(v, forcarAberto) {
   $$('.view').forEach((s) => s.classList.toggle('on', s.dataset.view === v));
   app.classList.toggle('sidewide', v === 'notas' && !$('#editor').hidden);
   if (v === 'hoje') carregarHoje();
+  if (v === 'conversas') carregarConversas();
   if (v === 'notas') carregarNotas();
   if (v === 'lembretes') carregarLembretes();
   if (v === 'contas') carregarContas();
@@ -1003,11 +1004,12 @@ async function focar(n, voar) {
   if (!n) { inspetorVazio(); return; }
   const T = TIPOS[n.tipo];
   insp.innerHTML = `<b>${esc(n.nome)}</b><br><span class="tag" style="background:${T.c}22;color:${T.c}">${T.n} · ${n.deg} conexões</span>` +
-    (n.nota ? '<div class="prev" id="inspPrev">…</div><button class="btn sm" id="inspAbrir">Abrir nota</button>' : n.tipo === 'fantasma' ? '<div class="hint">Essa ligação aponta para uma nota que ainda não existe.</div><button class="btn sm" id="inspCriar">Criar a nota</button>' : '') +
+    (n.nota ? '<div class="prev" id="inspPrev">…</div><div class="inspBtns"><button class="btn sm" id="inspAbrir">Abrir nota</button><button class="btn sm" id="inspPerguntar">Perguntar sobre esta nota</button></div>' : n.tipo === 'fantasma' ? '<div class="hint">Essa ligação aponta para uma nota que ainda não existe.</div><button class="btn sm" id="inspCriar">Criar a nota</button>' : '') +
     `<div class="rel">${n.nb.slice(0, 14).map((x) => `<span data-id="${esc(x.id)}">${esc(x.nome)}</span>`).join('')}</div>`;
   if (n.nota) {
     api('/notas/' + enc(n.nota)).then((r) => { const p = $('#inspPrev'); if (p && foco === n) p.textContent = r.conteudo.replace(/^---[\s\S]*?---\s*/, '').slice(0, 700); }).catch(() => {});
     $('#inspAbrir').onclick = () => abrirNota(n.nota);
+    $('#inspPerguntar').onclick = () => perguntarSobreNota(n.nota);
   }
   if (n.tipo === 'fantasma') $('#inspCriar').onclick = async () => { const r = await api('/notas', { method: 'POST', body: { titulo: n.nome } }); await carregarGrafo(true); abrirNota(r.id); };
   if (voar) voarNo(n);
@@ -1282,6 +1284,8 @@ function retomarEscuta() { if (escutaAtiva) setTimeout(iniciarEscuta, 300); }
 // ============================================================
 const historico = [];
 let ocupado = false;
+let conversaAtual = null; // id da conversa guardada no histórico
+let notaFoco = null;      // { id, titulo } quando a conversa é sobre uma nota só
 function bolha(quem, texto, classe) {
   const b = $('#bubble'); b.className = 'panel' + (classe ? ' ' + classe : '');
   b.innerHTML = `<small>${esc(quem)}</small><span id="bubbleTxt"></span>`;
@@ -1291,18 +1295,98 @@ function digitar(texto) {
   return new Promise((resolve) => {
     bolha(CFG.nome || 'Jarvis', '');
     const el = $('#bubbleTxt'); let i = 0;
-    const passoT = Math.max(6, Math.min(18, 2200 / texto.length));
+    const passoT = Math.max(6, Math.min(18, 2200 / Math.max(1, texto.length)));
     const iv = setInterval(() => { i += 2; el.textContent = texto.slice(0, i); if (i >= texto.length) { clearInterval(iv); resolve(); } }, passoT);
   });
 }
+
+// ---------- respostas com fonte ----------
+const linkWeb = (url) => (/^https?:\/\//i.test(String(url || '')) ? String(url) : null);
+/** HTML da resposta: cada parte com o número da nota (ou site) de onde veio, e a lista de fontes embaixo. */
+function htmlComFontes(r, web) {
+  const fontes = r.fontes || [];
+  const corpo = (r.partes && r.partes.length ? r.partes : [{ texto: r.texto, fontes: [] }]).map((p) =>
+    esc(p.texto) + (p.fontes || []).filter((i) => fontes[i]).map((i) => `<sup class="cit" data-fonte="${i}" title="${esc(fontes[i].titulo)}">${i + 1}</sup>`).join('')).join(' ');
+  const chips = fontes.map((f, i) => {
+    const url = web && linkWeb(f.url);
+    return url
+      ? `<a class="fch web" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}"><em>${i + 1}</em>${esc(f.titulo)}</a>`
+      : `<button class="fch" data-fonte="${i}" title="Ver a nota no mapa"><em>${i + 1}</em>${esc(f.titulo)}</button>`;
+  }).join('');
+  return `<span id="bubbleTxt">${corpo}</span>` + (chips ? `<div class="fontes"><small>${web ? 'Fontes na web' : 'Tirado das notas'}</small>${chips}</div>` : '');
+}
+let respostaAtual = null;
+function mostrarComFontes(r, web) {
+  respostaAtual = { ...r, web: !!web };
+  const b = $('#bubble'); b.className = 'panel';
+  b.innerHTML = `<small>${esc(CFG.nome || 'Jarvis')}${web ? ' · pesquisa na web' : ''}</small>` + htmlComFontes(r, web) +
+    (web ? '<div class="webBtns"><button class="btn sm" id="bSalvarPesquisa">Salvar como nota</button></div>' : '');
+  if (web) $('#bSalvarPesquisa').onclick = salvarPesquisa;
+}
+$('#bubble').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-fonte]');
+  if (!el || !respostaAtual || respostaAtual.web) return;
+  const f = respostaAtual.fontes?.[Number(el.dataset.fonte)];
+  if (f?.id) voarParaNota(f.id);
+});
+function noDaNota(id) { return porId.get('n:' + id) || acharNoPorNome(String(id).split('/').pop()); }
+function voarParaNota(id) {
+  const n = noDaNota(id);
+  if (!n) { toast('Essa nota não está no mapa.'); return; }
+  escondidos.delete(n.tipo); montarFiltro(); sincronizarExibicao();
+  focar(n, true);
+  if (isMobile()) app.classList.add('sideclosed');
+}
+/** As notas citadas acendem juntas no mapa, e o inspetor lista as fontes. */
+function acenderFontes(fontes) {
+  const nos = [...new Set((fontes || []).filter((f) => f.id).map((f) => noDaNota(f.id)).filter(Boolean))];
+  if (!nos.length) return false;
+  for (const n of nos) escondidos.delete(n.tipo);
+  montarFiltro(); sincronizarExibicao();
+  focar(nos[0], true);
+  if (nos.length > 1) {
+    caminho = new Set(nos); foco2 = null;
+    insp.innerHTML = `<b>Fontes da resposta</b><br><span class="tag" style="background:${TEMAS[tema].destaque}22;color:${TEMAS[tema].destaque}">${nos.length} notas acesas no mapa</span>` +
+      `<div class="rel">${nos.map((x) => `<span data-id="${esc(x.id)}">${esc(x.nome)}</span>`).join('')}</div>`;
+  }
+  return true;
+}
+
+// ---------- perguntar sobre esta nota ----------
+function marcarFocoNota() {
+  $('#focoNota').hidden = !notaFoco;
+  if (notaFoco) $('#focoNome').textContent = notaFoco.titulo;
+  ask.placeholder = notaFoco ? `Pergunte sobre a nota ${notaFoco.titulo}…` : 'Pergunte · “lembre-me…” · “bom dia” · “anota: …” · “pesquise: …”';
+}
+function novaConversa() {
+  conversaAtual = null; notaFoco = null; historico.length = 0; respostaAtual = null;
+  marcarFocoNota();
+}
+function perguntarSobreNota(id) {
+  novaConversa();
+  notaFoco = { id, titulo: String(id).split('/').pop() };
+  marcarFocoNota();
+  bolha(CFG.nome || 'Jarvis', `Pode perguntar o que quiser sobre a nota ${notaFoco.titulo}. Eu respondo só com base nela.`);
+  if (isMobile()) app.classList.add('sideclosed');
+  ask.focus();
+}
+$('#focoSair').onclick = () => { novaConversa(); bolha(CFG.nome || 'Jarvis', 'Voltamos à conversa normal, com todas as notas.'); };
+
+// ---------- conversa ----------
+// "pesquise: ...", "pesquisar sobre ...", "busque na internet ...": vai para a pesquisa na web
+const PESQUISA = /^(?:pesquis[ae]r?(?:\s+(?:na|pela)\s+(?:web|internet))?|(?:busque|buscar|procure|procurar)\s+(?:na|pela)\s+(?:web|internet))(?:\s+sobre)?\s*[:,]?\s+(.+)$/i;
+const NAS_NOTAS = /^(?:n[ao]s?|em)\s+(?:minhas\s+)?notas?\b/i;
 async function perguntar(texto) {
   texto = String(texto || '').trim();
   if (!texto || ocupado) return;
+  const web = texto.match(PESQUISA);
+  if (web && !notaFoco && !NAS_NOTAS.test(web[1])) return pesquisar(web[1]);
   ocupado = true; pararDeFalar();
   bolha('Você', texto, 'me');
-  estado('pensando', 'consultando as notas…');
+  estado('pensando', notaFoco ? `lendo a nota ${notaFoco.titulo}…` : 'consultando as notas…');
   try {
-    const r = await api('/chat', { method: 'POST', body: { mensagem: texto, historico } });
+    const r = await api('/chat', { method: 'POST', body: { mensagem: texto, historico, conversa: conversaAtual, nota: notaFoco?.id } });
+    if (r.conversa) conversaAtual = r.conversa;
     historico.push({ quem: 'eu', texto }, { quem: 'jarvis', texto: r.texto });
     while (historico.length > 20) historico.shift();
     await depoisDaResposta(r);
@@ -1310,6 +1394,7 @@ async function perguntar(texto) {
     bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
   }
   ocupado = false;
+  if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
 }
 async function depoisDaResposta(r) {
   if (r.ia) mostrarIA(r.ia);
@@ -1317,18 +1402,138 @@ async function depoisDaResposta(r) {
   if (r.acoes?.includes('lembretes') && viewAtual === 'lembretes') carregarLembretes();
   if (r.acoes?.includes('contas') && viewAtual === 'contas') carregarContas();
   if (r.acoes?.length && viewAtual === 'hoje') carregarHoje();
-  const n = acharNoPorNome(r.nota);
-  if (n) { escondidos.delete(n.tipo); focar(n, true); estado('falando', 'lendo a nota ' + n.nome + '…'); }
+  let leu = null;
+  if (r.fontes?.length && acenderFontes(r.fontes)) leu = r.fontes.length > 1 ? `${r.fontes.length} notas` : 'a nota ' + r.fontes[0].titulo;
+  else {
+    const n = acharNoPorNome(r.nota);
+    if (n) { escondidos.delete(n.tipo); focar(n, true); leu = 'a nota ' + n.nome; }
+  }
+  if (leu) estado('falando', 'lendo ' + leu + '…');
   const fala = falar(r.texto);
   await digitar(r.texto);
+  if (r.fontes?.length) mostrarComFontes(r, false);
   await fala;
   estado(null);
 }
+
+// ---------- pesquisa na web ----------
+async function pesquisar(consulta) {
+  consulta = String(consulta || '').trim();
+  if (!consulta || ocupado) return;
+  ocupado = true; pararDeFalar();
+  bolha('Você', 'Pesquisa na web: ' + consulta, 'me');
+  estado('pensando', 'pesquisando na internet…');
+  try {
+    const r = await api('/pesquisa', { method: 'POST', body: { consulta, conversa: conversaAtual } });
+    if (r.conversa) conversaAtual = r.conversa;
+    historico.push({ quem: 'eu', texto: 'Pesquisa na web: ' + consulta }, { quem: 'jarvis', texto: r.texto });
+    while (historico.length > 20) historico.shift();
+    if (r.ia) mostrarIA(r.ia);
+    estado('falando', `resumindo ${r.fontes.length} fonte${r.fontes.length === 1 ? '' : 's'}…`);
+    const fala = falar(r.texto);
+    await digitar(r.texto);
+    mostrarComFontes(r, true);
+    await fala;
+    estado(null);
+  } catch (e) {
+    bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
+  }
+  ocupado = false;
+  if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
+}
+async function salvarPesquisa() {
+  const r = respostaAtual;
+  if (!r?.web) return;
+  const btn = $('#bSalvarPesquisa'); if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+  try {
+    const s = await api('/pesquisa/salvar', { method: 'POST', body: { consulta: r.consulta, partes: r.partes, fontes: r.fontes, buscas: r.buscas } });
+    toast('Salvei a nota ' + s.id);
+    if (btn) btn.textContent = 'Salvo em ' + s.id;
+    await carregarGrafo(true);
+    const n = porId.get('n:' + s.id); if (n) focar(n, true);
+  } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Salvar como nota'; } }
+}
+
+// ---------- histórico de conversas ----------
+const abertas = new Set();
+const dataHora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${d.toLocaleDateString('pt-BR')} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+async function carregarConversas() {
+  const el = $('#convLista');
+  let lista;
+  try { lista = await api('/conversas'); } catch (e) { el.innerHTML = `<div class="hint">${esc(e.message)}</div>`; return; }
+  $('#bApagarConversas').hidden = !lista.length;
+  if (!lista.length) { el.innerHTML = '<div class="hint">Nenhuma conversa ainda. Pergunte algo ao Jarvis e ela aparece aqui.</div>'; return; }
+  el.innerHTML = lista.map((c) => `
+    <div class="conv${c.id === conversaAtual ? ' atual' : ''}${abertas.has(c.id) ? ' aberta' : ''}" data-conv="${esc(c.id)}">
+      <div class="convTopo">
+        <button class="convSeta" data-acao="recolher" title="${abertas.has(c.id) ? 'Recolher' : 'Ver as mensagens'}">${abertas.has(c.id) ? '▾' : '▸'}</button>
+        <div class="convTx" data-acao="recolher"><b>${esc(c.titulo)}</b><small>${dataHora(c.atualizada)} · ${c.total} mensage${c.total === 1 ? 'm' : 'ns'}${c.nota ? ' · sobre ' + esc(c.nota.split('/').pop()) : ''}${c.id === conversaAtual ? ' · aberta agora' : ''}</small></div>
+        <button class="btn sm" data-acao="abrir">Abrir</button>
+        <button class="x" data-acao="apagar" title="Apagar esta conversa">×</button>
+      </div>
+      <div class="convMsgs"></div>
+    </div>`).join('');
+  for (const id of abertas) { const box = el.querySelector(`[data-conv="${CSS.escape(id)}"] .convMsgs`); if (box) preencherMensagens(id, box); }
+}
+async function preencherMensagens(id, box) {
+  box.innerHTML = '<div class="hint">Carregando…</div>';
+  try {
+    const c = await api('/conversas/' + enc(id));
+    box.innerHTML = c.mensagens.map((m) => `<div class="msg ${m.quem}"><small>${m.quem === 'eu' ? 'Você' : esc(CFG.nome || 'Jarvis')}</small>${esc(m.texto)}${m.fontes?.length ? `<div class="msgFontes">${m.fontes.map((f) => (m.web && linkWeb(f.url) ? `<a href="${esc(linkWeb(f.url))}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>` : `<span data-nota="${esc(f.id || '')}">${esc(f.titulo)}</span>`)).join('')}</div>` : ''}</div>`).join('') || '<div class="hint">Conversa vazia.</div>';
+  } catch (e) { box.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
+}
+async function abrirConversa(id) {
+  if (ocupado) return;
+  try {
+    const c = await api('/conversas/' + enc(id));
+    novaConversa();
+    conversaAtual = c.id;
+    if (c.nota) notaFoco = { id: c.nota, titulo: c.nota.split('/').pop() };
+    marcarFocoNota();
+    for (const m of c.mensagens.slice(-20)) historico.push({ quem: m.quem, texto: m.texto });
+    const ultima = [...c.mensagens].reverse().find((m) => m.quem === 'jarvis');
+    if (ultima?.fontes?.length) {
+      mostrarComFontes({ texto: ultima.texto, partes: ultima.partes, fontes: ultima.fontes, consulta: ultima.web ? c.titulo.replace(/^Pesquisa: /, '') : undefined }, !!ultima.web);
+      if (!ultima.web) acenderFontes(ultima.fontes);
+    } else bolha(CFG.nome || 'Jarvis', ultima ? ultima.texto : 'Conversa reaberta. Pode continuar.');
+    toast('Conversa reaberta: ' + c.titulo);
+    carregarConversas();
+    if (isMobile()) app.classList.add('sideclosed');
+  } catch (e) { toast(e.message); }
+}
+$('#convLista').addEventListener('click', async (e) => {
+  const nota = e.target.closest('[data-nota]');
+  if (nota && nota.dataset.nota) { voarParaNota(nota.dataset.nota); return; }
+  const alvo = e.target.closest('[data-acao]'); const item = e.target.closest('[data-conv]');
+  if (!alvo || !item) return;
+  const id = item.dataset.conv;
+  if (alvo.dataset.acao === 'abrir') abrirConversa(id);
+  if (alvo.dataset.acao === 'recolher') {
+    if (abertas.has(id)) abertas.delete(id); else abertas.add(id);
+    item.classList.toggle('aberta', abertas.has(id));
+    const seta = item.querySelector('.convSeta'); seta.textContent = abertas.has(id) ? '▾' : '▸'; seta.title = abertas.has(id) ? 'Recolher' : 'Ver as mensagens';
+    if (abertas.has(id)) preencherMensagens(id, item.querySelector('.convMsgs'));
+  }
+  if (alvo.dataset.acao === 'apagar') {
+    if (!confirm('Apagar esta conversa do histórico?')) return;
+    await api('/conversas/' + enc(id), { method: 'DELETE' });
+    abertas.delete(id);
+    if (id === conversaAtual) novaConversa();
+    carregarConversas();
+  }
+});
+$('#bNovaConversa').onclick = () => { novaConversa(); bolha(CFG.nome || 'Jarvis', 'Conversa nova. Pode perguntar.'); carregarConversas(); ask.focus(); };
+$('#bApagarConversas').onclick = async () => {
+  if (!confirm('Apagar todas as conversas do histórico? Isso não apaga as suas notas.')) return;
+  await api('/conversas', { method: 'DELETE' });
+  abertas.clear(); novaConversa(); carregarConversas(); toast('Histórico apagado.');
+};
 const ask = $('#ask');
 ask.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const v = ask.value; ask.value = ''; perguntar(v); } });
 $('#bSend').onclick = () => { const v = ask.value; ask.value = ''; perguntar(v); };
 // barra de atalhos
 $('#atNota').onclick = () => $('#bNovaNota').click();
+$('#atWeb').onclick = () => { ask.value = 'pesquise: '; ask.focus(); };
 $('#atLem').onclick = () => {
   abrirView('lembretes', true);
   const data = $('#fLem [name="data"]'); if (!data.value) data.value = hojeISO();
@@ -1440,6 +1645,7 @@ $('#edSalvar').onclick = async () => {
 };
 $('#edVoltar').onclick = fecharEditor;
 $('#edMapa').onclick = () => { const n = porId.get('n:' + notaAberta); if (n) { escondidos.delete(n.tipo); focar(n, true); if (isMobile()) app.classList.add('sideclosed'); } };
+$('#edPerguntar').onclick = () => { if (notaAberta) perguntarSobreNota(notaAberta); };
 $('#edLer').onclick = () => falar($('#edTexto').value.replace(/^---[\s\S]*?---/, '').slice(0, 2500));
 $('#edApagar').onclick = async () => {
   if (!notaAberta || !confirm(`Apagar a nota "${notaAberta}"? Ela vai para a pasta .lixeira.`)) return;

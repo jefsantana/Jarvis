@@ -248,6 +248,43 @@ textarea.inp{resize:vertical;line-height:1.5}
 .q{font-size:11.5px;padding:4px 10px;border-radius:14px;background:rgba(var(--chip-rgb),.88);border:1px solid var(--edge3);color:#b9cbe0;cursor:pointer}
 .q:hover{color:var(--acc);border-color:var(--acc)}
 
+/* respostas com fonte: número da nota em cada parte e lista de fontes embaixo */
+#bubble .cit{display:inline-block;min-width:15px;padding:0 4px;margin-left:2px;border-radius:7px;font:600 9.5px/14px var(--mono);text-align:center;color:var(--on-acc);background:var(--acc);cursor:pointer;vertical-align:super}
+#bubble .cit:hover{filter:brightness(1.15)}
+#bubble .fontes{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line)}
+#bubble .fontes small{width:100%;margin:0}
+.fch{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 9px 3px 4px;border-radius:12px;border:1px solid rgba(var(--acc-rgb),.45);background:rgba(var(--acc-rgb),.08);color:var(--acc-txt);font:500 11.5px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fch em{font:600 9.5px/14px var(--mono);font-style:normal;min-width:15px;text-align:center;border-radius:7px;background:var(--acc);color:var(--on-acc)}
+.fch:hover{border-color:var(--acc)}
+.fch.web{border-color:rgba(var(--det-rgb),.45);background:rgba(var(--det-rgb),.08)}
+.fch.web em{background:var(--det)}
+.webBtns{margin-top:8px}
+.inspBtns{display:flex;flex-wrap:wrap;gap:6px}
+
+/* conversa focada numa nota */
+#focoNota{display:flex;align-items:center;gap:8px;align-self:flex-start;padding:4px 6px 4px 12px;border-radius:14px;border:1px solid rgba(var(--acc-rgb),.55);background:rgba(var(--hud-rgb),.92);font-size:12px;color:var(--acc-txt)}
+#focoNota[hidden]{display:none}
+#focoNota b{color:#fff}
+#focoNota .x,.conv .x{background:none;border:0;color:#8aa0b8;cursor:pointer;font-size:17px;line-height:1;padding:0 4px}
+#focoNota .x:hover,.conv .x:hover{color:var(--coral)}
+
+/* histórico de conversas */
+.conv{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);margin-bottom:6px}
+.conv.atual{border-color:rgba(var(--acc-rgb),.55)}
+.convTopo{display:flex;align-items:center;gap:6px;padding:7px 8px}
+.convSeta{background:none;border:0;color:var(--muted);cursor:pointer;width:18px;padding:0;font-size:12px}
+.convTx{flex:1;min-width:0;cursor:pointer}
+.convTx b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.convTx small{display:block;color:var(--muted);font-size:11px;margin-top:1px}
+.convMsgs{display:none;padding:0 10px 8px 30px;max-height:320px;overflow:auto}
+.conv.aberta .convMsgs{display:block}
+.msg{font-size:12px;line-height:1.45;color:#c3d1e0;padding:6px 0;border-top:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+.msg small{display:block;font-size:10.5px;color:var(--muted);font-weight:600;letter-spacing:.03em}
+.msg.eu{color:#e8f1fa}
+.msgFontes{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;white-space:normal}
+.msgFontes span,.msgFontes a{font-size:10.5px;padding:1px 7px;border-radius:6px;background:var(--chip);color:var(--acc-txt);cursor:pointer;text-decoration:none}
+#bApagarConversas{margin-top:10px}
+
 /* barra de atalhos embaixo do chat */
 #atalhos{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .at{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 10px;border-radius:17px;border:1px solid var(--edge2);background:rgba(var(--hud-rgb),.9);color:#cfe0f0;font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}

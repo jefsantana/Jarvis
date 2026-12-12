@@ -30,6 +30,11 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | | |
 |---|---|
 | 🧠 **Cérebro em 3D ou 2D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. O botão **Ver em 2D** troca por um mapa plano mais leve, bom para computador fraco ou celular, e o Jarvis lembra a escolha. O filtro mostra quantas notas há de cada tipo. Ao fundo, um céu de estrelas anda devagar e acompanha a câmera (fica parado se o sistema pedir menos movimento). |
+| 📌 **Respostas com fonte** | Quando a resposta vem das suas notas, cada parte mostra o número da nota de onde saiu e, embaixo, os botões com os nomes das notas. As notas citadas acendem juntas no mapa e um clique voa até a nota. Se nenhuma nota responde, ele diz que não achou em vez de inventar. |
+| 💬 **Histórico de conversas** | Aba **Conversas** com as conversas antigas, da mais recente para a mais antiga. Dá para abrir e continuar de onde parou, recolher ou ver as mensagens, apagar uma ou apagar todas. Fica só neste computador, em `data/conversas.json`. |
+| 🌐 **Pesquisa na web** | Diga ou digite "pesquise: assunto" (ou toque em **Web**). O Jarvis busca na internet pelo próprio Gemini, resume em poucas frases com as fontes numeradas e o botão **Salvar como nota** guarda o resumo e os links em `Pesquisas/`. Não precisa de chave nova. |
+| 🔎 **Perguntar sobre esta nota** | Botão no inspetor do mapa e no editor da nota. Abre uma conversa focada só naquela nota: o Jarvis responde com base nela e avisa quando a nota não fala do assunto. |
+| 🛡️ **Proteção do servidor** | Só ouve em `localhost` por padrão, recusa páginas de outros sites, limita o tamanho dos pedidos e quantas perguntas à IA cabem por minuto, barra caminhos de nota para fora da pasta de memória e manda cabeçalhos de segurança (CSP e outros). |
 | 🗣️ **Conversa por voz** | Microfone do navegador, resposta falada com vozes neurais grátis da Microsoft e modo mãos livres com palavra de ativação ("Jarvis, o que tenho amanhã?"). |
 | 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. |
 | ⏰ **Lembretes e contas** | Entende datas faladas em português ("amanhã às 10", "dia 15", "daqui a 20 minutos"), avisa na hora e cria sozinho a conta do mês seguinte quando você paga a atual. |
@@ -38,7 +43,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 📅 **Gmail e Agenda** | Lê os compromissos do dia e os e-mails não lidos. Nunca envia, apaga ou muda nada. |
 | 📱 **Celular** | Abre pela rede Wi-Fi de casa, protegido por PIN. |
 | 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Todos usam o mesmo fundo preto; muda só a cor de destaque do anel, das respostas e do mapa. Troque nos botões embaixo do anel ou em Ajustes > Aparência. |
-| ⌨️ **Atalhos** | Barra embaixo do chat com Falar, Nova nota, Lembrete, Bom dia e Tela cheia. |
+| ⌨️ **Atalhos** | Barra embaixo do chat com Falar, Web, Nova nota, Lembrete, Bom dia e Tela cheia. |
 | 🛰️ **Modos** | Painel à direita do anel: **Câmera** (só liga quando você pede, mostra uma prévia e não grava nem envia nada), **Holograma** (efeito no anel e no mapa), **Foco** (esconde os painéis e deixa só o mapa e o anel; Esc sai) e **Reflexos** (brilho extra). No celular, abra pelo atalho Modos. |
 
 ## Como funciona
@@ -58,9 +63,10 @@ flowchart LR
 
 1. Você fala ou digita. O reconhecimento de voz é o do próprio Chrome ou Edge.
 2. O `cerebro.js` junta o que importa para a pergunta: a nota **Perfil**, as skills ativas, os lembretes e contas próximos e as notas mais parecidas com a pergunta.
-3. A IA responde e pode usar ferramentas: `criar_lembrete`, `criar_conta`, `criar_nota`, `acrescentar_na_nota`, `buscar_notas`, `ler_nota`, `ler_agenda` e `ler_emails`.
-4. O que ela salva vira texto nas notas, e o mapa se atualiza.
-5. A resposta é lida em voz alta pelo `tts.js`. Sem internet, o navegador usa a voz dele.
+3. Cada nota enviada à IA vai com um número, e a IA marca `[1]`, `[2]` depois do que tirou de cada uma. O servidor tira essas marcas do texto falado e devolve as partes com as notas de origem, que a tela mostra e acende no mapa.
+4. A IA responde e pode usar ferramentas: `criar_lembrete`, `criar_conta`, `criar_nota`, `acrescentar_na_nota`, `buscar_notas`, `ler_nota`, `ler_agenda` e `ler_emails`.
+5. O que ela salva vira texto nas notas, e o mapa se atualiza.
+6. A resposta é lida em voz alta pelo `tts.js`. Sem internet, o navegador usa a voz dele.
 
 O servidor não usa framework: é Node.js puro, com duas dependências (`msedge-tts` para a voz e `three` para o mapa).
 
@@ -94,9 +100,13 @@ Tudo fica no `.env`, que nunca vai para o Git.
 | `PORT`, `HOST` | Porta e endereço. `127.0.0.1` deixa o Jarvis só neste computador. |
 | `JARVIS_PIN` | PIN pedido quando você abre o Jarvis pela rede. |
 | `JARVIS_MEMORIA` | Pasta das notas. Pode apontar para um cofre do Obsidian que você já tem. |
+| `GEMINI_PESQUISA_MODEL` | Opcional. Modelo do Gemini usado na pesquisa na web; vazio usa o mesmo de Configurações. |
+| `JARVIS_LIMITE_IA` | Opcional. Quantas perguntas à IA por minuto, por aparelho (padrão 30). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciais OAuth para ler Gmail e Agenda. |
 
 O modelo do Gemini é escolhido em Configurações. O padrão, `gemini-3.5-flash-lite`, é o de maior limite grátis.
+
+A pesquisa na web usa a busca do Google que já vem no Gemini (Grounding with Google Search), com a mesma `GEMINI_API_KEY`. Ela tem um limite grátis próprio por dia. Se o modelo escolhido não aceitar a busca, o Jarvis mostra o erro do Gemini; aí é só pôr outro modelo em `GEMINI_PESQUISA_MODEL`.
 
 <details>
 <summary><b>Ligar Gmail e Agenda (grátis, só leitura)</b></summary>
@@ -146,7 +156,10 @@ Reinicie e abra `http://IP-DO-COMPUTADOR:3000` no celular. Sem https o navegador
 jarvis/
 ├── server.js            servidor HTTP e rotas /api
 ├── lib/
-│   ├── cerebro.js       contexto, IA com reservas, ferramentas e modo local
+│   ├── cerebro.js       contexto, IA com reservas, ferramentas, pesquisa na web e modo local
+│   ├── fontes.js        marcas [1] das respostas e nota da pesquisa na web
+│   ├── historico.js     histórico de conversas em data/conversas.json
+│   ├── seguranca.js     cabeçalhos, limites de tamanho e de uso, origem dos pedidos
 │   ├── vault.js         notas .md, mapa, lembretes, contas e skills
 │   ├── tts.js           voz com edge-tts
 │   ├── google.js        Gmail e Agenda (somente leitura)
@@ -161,6 +174,8 @@ jarvis/
 ## Privacidade
 
 - Suas notas ficam em `memoria/`, que está no `.gitignore`. Nada do que você escreve vai para o GitHub.
+- O histórico de conversas fica em `data/conversas.json`, também fora do Git. Apague em **Conversas** > **Apagar todas as conversas**.
+- Na pesquisa na web, só a frase que você pesquisou vai para o Gemini, nunca as suas notas.
 - Chaves ficam só no `.env`, que também está no `.gitignore`.
 - O Google é acessado só para leitura. A cada pergunta, a IA recebe a nota Perfil, as skills ativas, os lembretes e contas próximos e as notas parecidas com a pergunta, e não a pasta inteira.
 
@@ -169,6 +184,8 @@ jarvis/
 ```bash
 npm test
 ```
+
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, o mapa, a proteção do servidor, o histórico de conversas, as respostas com fonte e a nota da pesquisa na web.
 
 ## Atualizar
 
