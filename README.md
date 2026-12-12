@@ -10,7 +10,7 @@
 ![Obsidian](https://img.shields.io/badge/mem%C3%B3ria-compat%C3%ADvel%20com%20Obsidian-9b8cff?logo=obsidian&logoColor=white)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-8b949e)
 
-<img src="docs/tela-jarvis.png" alt="Tela do Jarvis: mapa 3D do cérebro no centro, painel lateral com inspetor e hubs, anel J.A.R.V.I.S. à direita e a conversa embaixo" width="100%">
+<img src="docs/tela-jarvis.png" alt="Tela do Jarvis: mapa 3D do cérebro com estrelas e nebulosas, três notas citadas acesas no mapa, painel lateral com inspetor e hubs, filtro com contagem, anel J.A.R.V.I.S. com temas e modos à direita, e embaixo a resposta com as notas de origem e a barra de atalhos" width="100%">
 
 <sub>Ilustração da interface com um cérebro de exemplo.</sub>
 
