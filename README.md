@@ -78,7 +78,7 @@ Reinicie e abra `http://IP-DO-COMPUTADOR:3000` no celular. Ele pede o PIN. Pelo 
 - `memoria/conversas/`: registro diário das conversas. Esses arquivos não vão para o GitHub.
 - `data/`: configurações e a conexão do Google. Não vai para o GitHub.
 
-Atenção: as notas em `memoria/` vão para o repositório quando você faz commit. Mantenha o repositório privado.
+Atenção: as notas em `memoria/` vão para o GitHub quando você faz commit. Se o repositório for público, qualquer pessoa pode ler. Para guardar notas pessoais, deixe o repositório privado ou aponte `JARVIS_MEMORIA` no `.env` para uma pasta fora do projeto.
 
 ## Testes
 
