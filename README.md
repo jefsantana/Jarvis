@@ -37,6 +37,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 🤖 **IA com reservas** | Gemini primeiro e, se ele falhar, Groq, Mistral ou OpenAI. O quadro **IA EM USO** mostra quem respondeu. Sem nenhuma chave, ele funciona no modo local. |
 | 📅 **Gmail e Agenda** | Lê os compromissos do dia e os e-mails não lidos. Nunca envia, apaga ou muda nada. |
 | 📱 **Celular** | Abre pela rede Wi-Fi de casa, protegido por PIN. |
+| 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Troque nos botões embaixo do anel ou em Ajustes > Aparência; a tela e o mapa 3D mudam juntos. |
 
 ## Como funciona
 
