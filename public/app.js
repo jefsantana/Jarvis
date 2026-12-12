@@ -83,7 +83,8 @@ const TIPOS = {
 // Pontos e fios são desenhados com shaders próprios, para ficarem iguais ao visual 2D aprovado.
 const cv = $('#cv'), lab = $('#lab'), lctx = lab.getContext('2d');
 let W = 1, H = 1, DPR = 1, PR = 1, LPR = 1;
-// Céu de estrelas atrás do mapa (canvas próprio, sem WebGL). Para quem pede menos movimento, fica parado.
+// Céu atrás do mapa (canvas próprio, sem WebGL): no 2D, estrelas e nebulosas; no 3D, só as nebulosas
+// (as estrelas do 3D são pontos na própria cena). Para quem pede menos movimento, fica parado.
 const ceu = $('#ceu'), cctx = ceu ? ceu.getContext('2d') : null;
 const calmo = window.matchMedia('(prefers-reduced-motion: reduce)');
 let ceuCamadas = [], ceuBrilhos = [], ceuTam = '', ceuUlt = '', angAnt = null, angAcum = 0;
@@ -135,6 +136,8 @@ let tema = 'padrao', FIO = {}, PULSO = [];
 const dica = $('#dica'); let dicaDe = null, dicaV = null;
 function esconderDica() { if (dica) dica.hidden = true; dicaDe = null; }
 let nebSprites = null, dtQuadro = 0.016;
+// estrelas 3D do mapa (criadas quando o Three.js carrega)
+const estrelas3D = { grupo: null, camadas: [], S: 0, cor: true };
 function aplicarTema(t) {
   if (!TEMAS[t]) t = 'padrao';
   tema = t; const T = TEMAS[t];
@@ -146,7 +149,7 @@ function aplicarTema(t) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', T.fundo);
   $$('.temas .mode').forEach((m) => m.classList.toggle('on', m.dataset.tema === t));
   const sel = $('#cfgTema'); if (sel) sel.value = t;
-  nebSprites = null; ceuUlt = ''; esconderDica();
+  nebSprites = null; ceuUlt = ''; estrelas3D.cor = true; esconderDica();
   if (nodes.length) { montarFiltro(); montarHubs(); if (foco && !caminho) focar(foco); }
 }
 aplicarTema(guardado.get('jarvis.tema') || 'padrao');
@@ -244,6 +247,31 @@ void main(){
   gl_FragColor=vec4(vC.rgb,a);
 }`;
 
+// Estrelas 3D: pontos de verdade numa casca em volta do mapa. Têm tamanho pela distância (com limite),
+// um disco suave e cada uma pisca no seu ritmo. uLuz faz a camada inteira subir e descer devagar.
+const ESTR_VS = `
+attribute float aSize;attribute float aA;attribute float aPh;attribute float aF;attribute vec3 aCol;
+uniform float uT;uniform float uPR;uniform float uRef;uniform float uLuz;
+varying vec3 vC;varying float vA;
+void main(){
+  vec4 mv=modelViewMatrix*vec4(position,1.0);
+  float k=clamp(uRef/max(1.0,-mv.z),0.55,2.4);
+  float px=aSize*k*uPR;
+  gl_PointSize=max(1.5,px);
+  vA=aA*uLuz*(0.68+0.32*sin(uT*aF+aPh))*min(1.0,px/1.5);
+  vC=aCol;
+  gl_Position=projectionMatrix*mv;
+}`;
+const ESTR_FS = `
+varying vec3 vC;varying float vA;
+void main(){
+  vec2 p=gl_PointCoord*2.0-1.0;float r2=dot(p,p);
+  if(r2>1.0)discard;
+  float a=vA*(1.0-r2)*(1.0-r2);
+  if(a<0.004)discard;
+  gl_FragColor=vec4(vC,a);
+}`;
+
 import('/vendor/three.module.js')
   .catch(() => import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'))
   .then((m) => { THREE = m; iniciarMapa(); })
@@ -275,6 +303,7 @@ function iniciarMapa() {
   const cena = new THREE.Scene();
   for (const m of [malhaFios, malhaPulsos, malhaNos]) { m.frustumCulled = false; m.geometry.instanceCount = 0; m.userData = {}; cena.add(m); }
   malhaNos.userData.cena = cena;
+  criarEstrelas3D(cena);
   prepararBuffers();
   redimensionar();
   if ('ResizeObserver' in window) new ResizeObserver(() => redimensionar()).observe(app);
@@ -577,7 +606,7 @@ function quadro(agora) {
   const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora; dtQuadro = dt;
   passo();
   if (dim === '2d' || !renderer) { mover2D(dt, agora); desenhar2D(agora); }
-  else { moverCamera(dt, agora); encherBuffers(agora); renderer.render(malhaNos.userData.cena, camera); escreverNomes(); }
+  else { moverCamera(dt, agora); moverEstrelas3D(dt, agora); encherBuffers(agora); renderer.render(malhaNos.userData.cena, camera); escreverNomes(); }
   desenharCeu(agora);
   atualizarDica();
   quadros++;
@@ -672,6 +701,75 @@ function escreverNomes() {
   lctx.globalAlpha = 1;
 }
 
+// ---------- estrelas 3D em volta do mapa ----------
+// Duas camadas de estrelas numa casca em volta das notas: muitas pequenas e algumas maiores e azuladas,
+// em distâncias diferentes. As camadas giram devagar em sentidos opostos e o brilho sobe e desce,
+// então as estrelas passam pelo fundo e, quando a câmera gira, as mais perto andam mais que as longe.
+// O tamanho da casca acompanha o tamanho do mapa e nunca passa do alcance da câmera (far 9000).
+const CAMADAS3D = [
+  { n: 9000, r: [1.0, 2.6], tam: [0.8, 1.6], a: [0.35, 0.85], vel: 0.008, luz: [0.21, 0] },
+  { n: 1800, r: [1.15, 2.1], tam: [1.7, 3.0], a: [0.55, 1.0], vel: -0.012, luz: [0.15, 2.1], azul: true },
+];
+const AZUIS = ['#cfe0ff', '#b9d4ff', '#a9c8ff', '#dfe9ff', '#c4f0ff'];
+function criarEstrelas3D(cena) {
+  const grupo = new THREE.Group(); grupo.renderOrder = -1;
+  estrelas3D.camadas = CAMADAS3D.map((c) => {
+    const n = c.n, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    const tam = new Float32Array(n), al = new Float32Array(n), ph = new Float32Array(n), fr = new Float32Array(n), mist = new Float32Array(n), base = [];
+    const r0 = c.r[0] ** 3, r1 = c.r[1] ** 3;
+    for (let i = 0; i < n; i++) {
+      // direção uniforme na esfera e raio uniforme no volume da casca
+      const y = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, rr = Math.sqrt(1 - y * y), d = Math.cbrt(r0 + Math.random() * (r1 - r0));
+      pos[i * 3] = rr * Math.cos(th) * d; pos[i * 3 + 1] = y * d; pos[i * 3 + 2] = rr * Math.sin(th) * d;
+      tam[i] = sortear(...c.tam); al[i] = sortear(...c.a); ph[i] = Math.random() * 6.2832; fr[i] = sortear(0.4, 1.7);
+      base.push(hexRgb((c.azul ? AZUIS : COR_ESTRELA)[(Math.random() * (c.azul ? AZUIS : COR_ESTRELA).length) | 0]));
+      mist[i] = c.azul && Math.random() < 0.3 ? sortear(0.25, 0.45) : 0;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSize', new THREE.BufferAttribute(tam, 1)); g.setAttribute('aA', new THREE.BufferAttribute(al, 1));
+    g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1)); g.setAttribute('aF', new THREE.BufferAttribute(fr, 1));
+    const u = { uT: { value: 0 }, uPR: { value: 1 }, uRef: { value: 1000 }, uLuz: { value: 1 } };
+    const m = new THREE.ShaderMaterial({ vertexShader: ESTR_VS, fragmentShader: ESTR_FS, uniforms: u, transparent: true, depthTest: false, depthWrite: false });
+    const pts = new THREE.Points(g, m);
+    // sem depth buffer: as estrelas são desenhadas antes de fios, pulsos e notas
+    pts.renderOrder = -1; pts.frustumCulled = false; grupo.add(pts);
+    return { ...c, pts, u, col, base, mist };
+  });
+  cena.add(grupo); estrelas3D.grupo = grupo; estrelas3D.cor = true;
+}
+// cor das estrelas: brancas e azuladas; algumas das maiores puxam um pouco para a cor do tema
+function corEstrelas3D() {
+  const tint = hexRgb(TEMAS[tema].nebulosas[2] || '#ffffff');
+  for (const c of estrelas3D.camadas) {
+    for (let i = 0; i < c.base.length; i++) for (let k = 0; k < 3; k++) c.col[i * 3 + k] = c.base[i][k] + (tint[k] - c.base[i][k]) * c.mist[i];
+    c.pts.geometry.attributes.aCol.needsUpdate = true;
+  }
+  estrelas3D.cor = false;
+}
+const centroCeu = { x: 0, y: 0, z: 0 };
+function moverEstrelas3D(dt, agora) {
+  const E = estrelas3D; if (!E.grupo) return;
+  if (E.cor) corEstrelas3D();
+  const parado = calmo.matches, t = parado ? 0 : (agora - t0) / 1000;
+  // tamanho da casca: acompanha o mapa devagar, sem passar do alcance da câmera
+  const alvoS = limitar(raioMapa * 3.5, 700, 2600);
+  E.S = E.S ? E.S + (alvoS - E.S) * (1 - Math.exp(-dt * 1.5)) : alvoS;
+  let k = 0; centroCeu.x = centroCeu.y = centroCeu.z = 0;
+  for (const n of nodes) if (visivel(n)) { centroCeu.x += n.x; centroCeu.y += n.y; centroCeu.z += n.z; k++; }
+  if (k) { centroCeu.x /= k; centroCeu.y /= k; centroCeu.z /= k; }
+  // a casca fica em volta do mapa; se a câmera se afasta demais, ela vem junto (a câmera nunca sai de dentro)
+  const lim = Math.min(E.S * 0.75, 8700 - 2.6 * E.S), p = camera.position;
+  const ox = p.x - centroCeu.x, oy = p.y - centroCeu.y, oz = p.z - centroCeu.z, d = Math.hypot(ox, oy, oz), f = d > lim ? 1 - lim / d : 0;
+  E.grupo.position.set(centroCeu.x + ox * f, centroCeu.y + oy * f, centroCeu.z + oz * f);
+  E.grupo.scale.setScalar(E.S);
+  for (const c of E.camadas) {
+    if (!parado) c.pts.rotation.y += c.vel * dt;
+    c.u.uT.value = t; c.u.uPR.value = PR; c.u.uRef.value = E.S * 1.6;
+    c.u.uLuz.value = parado ? 1 : 0.82 + 0.18 * Math.sin(t * c.luz[0] + c.luz[1]);
+  }
+}
+
 // ---------- céu de estrelas ----------
 // Duas camadas de estrelas pequenas (repetidas como padrão, então custa só um preenchimento por camada)
 // e algumas estrelas mais perto que piscam. Cada camada anda numa velocidade e acompanha a câmera um pouco.
@@ -747,6 +845,8 @@ function desenharCeu(agora) {
   const cw = ceu.width, ch = ceu.height;
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalAlpha = 1; cctx.clearRect(0, 0, cw, ch);
   cctx.setTransform(r, 0, 0, r, 0, 0); desenharNebulosas(t, cx, cy, parado);
+  // no 3D as estrelas são pontos de verdade na cena (estrelas 3D); o canvas fica só com as nebulosas
+  if (dim !== '2d' && renderer && estrelas3D.grupo) { cctx.globalAlpha = 1; return; }
   cctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const c of ceuCamadas) {
     const sx = modPos((-t * c.v + cx * c.p) * r, c.s), sy = modPos((-t * c.v * 0.35 + cy * c.p) * r, c.s);
