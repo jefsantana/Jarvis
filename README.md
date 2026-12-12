@@ -29,7 +29,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 
 | | |
 |---|---|
-| 🧠 **Cérebro em 3D ou 2D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. O botão **Ver em 2D** troca por um mapa plano mais leve, bom para computador fraco ou celular, e o Jarvis lembra a escolha. O filtro mostra quantas notas há de cada tipo. Ao fundo, um céu de estrelas anda devagar e acompanha a câmera (fica parado se o sistema pedir menos movimento). |
+| 🧠 **Cérebro em 3D ou 2D** | Cada nota é um ponto e cada `[[link]]` ou `#etiqueta` é uma ligação. Três modos de câmera (Girar, Voar e Passeio) e qualidade de imagem até 8K. O botão **Ver em 2D** troca por um mapa plano mais leve, bom para computador fraco ou celular, e o Jarvis lembra a escolha. O filtro mostra quantas notas há de cada tipo. Ao fundo, um céu de estrelas com nebulosas anda devagar e acompanha a câmera; no 3D, as estrelas giram em volta do mapa e piscam. Passe o mouse num ponto para ver o nome, o tipo e as conexões da nota; a nota em foco "respira" e uma nota nova aparece nascendo no mapa. Tudo fica parado se o sistema pedir menos movimento. |
 | 📌 **Respostas com fonte** | Quando a resposta vem das suas notas, cada parte mostra o número da nota de onde saiu e, embaixo, os botões com os nomes das notas. As notas citadas acendem juntas no mapa e um clique voa até a nota. Se nenhuma nota responde, ele diz que não achou em vez de inventar. |
 | 💬 **Histórico de conversas** | Aba **Conversas** com as conversas antigas, da mais recente para a mais antiga. Dá para abrir e continuar de onde parou, recolher ou ver as mensagens, apagar uma ou apagar todas. Fica só neste computador, em `data/conversas.json`. |
 | 🌐 **Pesquisa na web** | Diga ou digite "pesquise: assunto" (ou toque em **Web**). O Jarvis busca na internet pelo próprio Gemini, resume em poucas frases com as fontes numeradas e o botão **Salvar como nota** guarda o resumo e os links em `Pesquisas/`. Não precisa de chave nova. |
@@ -97,10 +97,12 @@ Tudo fica no `.env`, que nunca vai para o Git.
 |---|---|
 | `GEMINI_API_KEY` | Chave grátis do [Google AI Studio](https://aistudio.google.com/apikey). Pode ter mais de uma, separadas por vírgula. |
 | `GROQ_API_KEY`, `MISTRAL_API_KEY`, `OPENAI_API_KEY` | IAs reserva, opcionais. Os `*_MODEL` escolhem o modelo; vazio usa o padrão. |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Reservados para o Claude, que entra numa próxima versão. Hoje não são usados. |
 | `PORT`, `HOST` | Porta e endereço. `127.0.0.1` deixa o Jarvis só neste computador. |
 | `JARVIS_PIN` | PIN pedido quando você abre o Jarvis pela rede. |
 | `JARVIS_MEMORIA` | Pasta das notas. Pode apontar para um cofre do Obsidian que você já tem. |
 | `GEMINI_PESQUISA_MODEL` | Opcional. Modelo do Gemini usado na pesquisa na web; vazio usa o mesmo de Configurações. |
+| `JARVIS_DADOS` | Opcional. Pasta das configurações e do histórico de conversas (padrão `data/`). |
 | `JARVIS_LIMITE_IA` | Opcional. Quantas perguntas à IA por minuto, por aparelho (padrão 30). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciais OAuth para ler Gmail e Agenda. |
 
@@ -164,6 +166,7 @@ jarvis/
 │   ├── tts.js           voz com edge-tts
 │   ├── google.js        Gmail e Agenda (somente leitura)
 │   ├── config.js        configurações salvas em data/config.json
+│   ├── load-env.js      lê o arquivo .env ao iniciar
 │   └── util.js          datas em português e utilidades
 ├── public/              interface (HTML, CSS e JavaScript puros)
 ├── modelo-memoria/      notas de exemplo copiadas na primeira vez
