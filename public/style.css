@@ -133,6 +133,12 @@ textarea.inp{resize:vertical;line-height:1.5}
 .tb{border:1px solid var(--edge);background:var(--surf2);color:var(--text);font:600 12px Inter;padding:6px 12px;border-radius:20px;cursor:pointer}
 .tb:hover,.tb.on{border-color:var(--acc);color:var(--acc)}
 #lab,#ceu{pointer-events:none}
+/* dica ao passar o mouse num ponto do mapa */
+#dica{position:absolute;left:0;top:0;z-index:2;pointer-events:none;padding:6px 10px;border-radius:10px;background:var(--panel);border:1px solid rgba(var(--line-rgb),.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 6px 22px rgba(0,0,0,.45);font:12px Inter,system-ui,sans-serif;color:var(--text);white-space:nowrap;max-width:280px}
+#dica[hidden]{display:none}
+#dica b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#dica span{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;margin-top:2px}
+#dica i{width:7px;height:7px;border-radius:50%;flex:none}
 #app.d2 #cv{opacity:0}
 #app.d2 #view,#app.d2 #flyPad,#app.d2 .so3d{display:none!important}
 #bDim{border-color:rgba(var(--det-rgb),.5)}

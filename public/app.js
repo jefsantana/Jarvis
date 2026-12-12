@@ -70,14 +70,14 @@ $$('#rail button').forEach((b) => b.addEventListener('click', () => abrirView(b.
 //  MAPA DO CÉREBRO
 // ============================================================
 const TIPOS = {
-  nucleo: { n: 'Você', c: '#3ddc97', r: 11 },
-  pasta: { n: 'Pastas', c: '#f5c84c', r: 7.5 },
-  sistema: { n: 'Listas', c: '#ff9a4d', r: 7 },
-  nota: { n: 'Notas', c: '#5ee6a8', r: 4.6 },
-  skill: { n: 'Skills', c: '#4ea8ff', r: 5.2 },
-  tag: { n: 'Etiquetas', c: '#ff6fae', r: 4 },
-  conversa: { n: 'Conversas', c: '#9b8cff', r: 3.6 },
-  fantasma: { n: 'Ainda sem nota', c: '#5d6f86', r: 3.2 },
+  nucleo: { n: 'Você', um: 'Você', c: '#3ddc97', r: 11 },
+  pasta: { n: 'Pastas', um: 'Pasta', c: '#f5c84c', r: 7.5 },
+  sistema: { n: 'Listas', um: 'Lista', c: '#ff9a4d', r: 7 },
+  nota: { n: 'Notas', um: 'Nota', c: '#5ee6a8', r: 4.6 },
+  skill: { n: 'Skills', um: 'Skill', c: '#4ea8ff', r: 5.2 },
+  tag: { n: 'Etiquetas', um: 'Etiqueta', c: '#ff6fae', r: 4 },
+  conversa: { n: 'Conversas', um: 'Conversa', c: '#9b8cff', r: 3.6 },
+  fantasma: { n: 'Ainda sem nota', um: 'Ainda sem nota', c: '#5d6f86', r: 3.2 },
 };
 // O mapa é desenhado em 3D com o Three.js (servido pelo próprio Jarvis em /vendor).
 // Pontos e fios são desenhados com shaders próprios, para ficarem iguais ao visual 2D aprovado.
@@ -113,19 +113,28 @@ const TEMAS = {
     // cores vivas por tipo: roxo, âmbar, ciano, verde-limão, rosa e verde-água, com o verde do Jarvis no centro
     tipos: { nucleo: '#3ddc97', pasta: '#A78BFA', sistema: '#FBBF24', nota: '#67E8F9', skill: '#A3E635', tag: '#F472B6', conversa: '#5EEAD4', fantasma: '#5d6f86' },
     fios: { foco: [61, 220, 151, 0.8], on: [110, 175, 200, 0.34], off: [90, 130, 170, 0.07] }, pulso: [175, 235, 255],
+    // nebulosas do fundo: azul, roxo e ciano, bem fracas
+    nebulosas: ['#3B6FF0', '#8B5CF6', '#22D3EE'],
   },
   // Oceano, Aurora e Lagoa: mesmo fundo preto do Padrão; só mudam as cores de destaque, do anel e do mapa.
   oceano: { fundo: '#060a13', destaque: '#4FC3F7',
     tipos: { nucleo: '#4FC3F7', pasta: '#FFD166', sistema: '#FF9F7A', nota: '#2DD4BF', skill: '#60A5FA', tag: '#F472B6', conversa: '#A78BFA', fantasma: '#5B7390' },
-    fios: { foco: [79, 195, 247, 0.85], on: [79, 195, 247, 0.24], off: [90, 140, 190, 0.08] }, pulso: [200, 240, 255] },
+    fios: { foco: [79, 195, 247, 0.85], on: [79, 195, 247, 0.24], off: [90, 140, 190, 0.08] }, pulso: [200, 240, 255],
+    nebulosas: ['#2563EB', '#7C3AED', '#4FC3F7'] },
   aurora: { fundo: '#060a13', destaque: '#C084FC',
     tipos: { nucleo: '#C084FC', pasta: '#FBBF24', sistema: '#FB923C', nota: '#34D399', skill: '#38BDF8', tag: '#F0ABFC', conversa: '#818CF8', fantasma: '#5D6890' },
-    fios: { foco: [192, 132, 252, 0.85], on: [56, 189, 248, 0.24], off: [100, 120, 200, 0.08] }, pulso: [235, 215, 255] },
+    fios: { foco: [192, 132, 252, 0.85], on: [56, 189, 248, 0.24], off: [100, 120, 200, 0.08] }, pulso: [235, 215, 255],
+    nebulosas: ['#6366F1', '#C084FC', '#38BDF8'] },
   lagoa: { fundo: '#060a13', destaque: '#2EC4B6',
     tipos: { nucleo: '#2EC4B6', pasta: '#FCD34D', sistema: '#FDA4AF', nota: '#5EEAD4', skill: '#7DD3FC', tag: '#F9A8D4', conversa: '#93C5FD', fantasma: '#4E7A80' },
-    fios: { foco: [46, 196, 182, 0.85], on: [94, 234, 212, 0.24], off: [80, 150, 160, 0.08] }, pulso: [200, 255, 245] },
+    fios: { foco: [46, 196, 182, 0.85], on: [94, 234, 212, 0.24], off: [80, 150, 160, 0.08] }, pulso: [200, 255, 245],
+    nebulosas: ['#3B82F6', '#6D5BD0', '#2EC4B6'] },
 };
 let tema = 'padrao', FIO = {}, PULSO = [];
+// dica que aparece ao passar o mouse num ponto (só com mouse; no toque o toque já foca)
+const dica = $('#dica'); let dicaDe = null, dicaV = null;
+function esconderDica() { if (dica) dica.hidden = true; dicaDe = null; }
+let nebSprites = null, dtQuadro = 0.016;
 function aplicarTema(t) {
   if (!TEMAS[t]) t = 'padrao';
   tema = t; const T = TEMAS[t];
@@ -137,6 +146,7 @@ function aplicarTema(t) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', T.fundo);
   $$('.temas .mode').forEach((m) => m.classList.toggle('on', m.dataset.tema === t));
   const sel = $('#cfgTema'); if (sel) sel.value = t;
+  nebSprites = null; ceuUlt = ''; esconderDica();
   if (nodes.length) { montarFiltro(); montarHubs(); if (foco && !caminho) focar(foco); }
 }
 aplicarTema(guardado.get('jarvis.tema') || 'padrao');
@@ -146,6 +156,25 @@ const raio = (n) => TIPOS[n.tipo].r + Math.min(7, Math.sqrt(n.deg) * 0.7);
 const raioMundo = (n) => raio(n) * 1.5;
 function aceso(n) { if (caminho) return caminho.has(n); if (!foco) return true; return n === foco || foco.nb.includes(n); }
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+// Efeitos de cada ponto: cresce um pouco sob o mouse, a nota em foco respira devagar
+// e a nota nova nasce como estrela (acende, cresce além do tamanho e se acomoda).
+// Quem pede menos movimento vê tudo parado: sem respirar e sem nascer.
+const NASCER_MS = 2200, EF = { k: 1, w: 0, g: 0 };
+function efeito(n, agora) {
+  const parado = calmo.matches, alvoH = n === sobre ? 1 : 0;
+  n._hv = parado || n._hv === undefined ? alvoH : n._hv + (alvoH - n._hv) * (1 - Math.exp(-dtQuadro * 14));
+  let k = 1 + 0.28 * n._hv, w = 0.1 * n._hv, g = 0.45 * n._hv;
+  if (n === foco && !parado) { const s = 0.5 + 0.5 * Math.sin(((agora - t0) / 1000) * 2.1); k *= 1 + 0.13 * s; g += 0.55 * s; }
+  if (n.nasc) {
+    const p = Math.max(0, (agora - n.nasc) / NASCER_MS);
+    if (p >= 1 || parado) n.nasc = 0;
+    else {
+      const c = Math.min(1, p / 0.2), cresce = 1 - Math.pow(1 - c, 3), q = limitar((p - 0.2) / 0.8, 0, 1), sobra = 1 - q * q * (3 - 2 * q);
+      k *= cresce * (1 + 1.1 * sobra); w = Math.max(w, 0.8 * (1 - p)); g += 1.7 * (1 - p);
+    }
+  }
+  EF.k = k; EF.w = w; EF.g = g; return EF;
+}
 
 const NOS_VS = `
 attribute vec3 aPos;attribute vec3 aCol;attribute float aSize;attribute float aA;attribute float aGlow;attribute float aRing;
@@ -323,7 +352,7 @@ async function carregarGrafo(manterCamera) {
   const esfera = () => { const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 250 * Math.cbrt(Math.random()), s = Math.sqrt(1 - u * u); return [r * s * Math.cos(t), r * u, r * s * Math.sin(t)]; };
   nodes = g.nodes.map((n) => {
     const a = antigos.get(n.id), p = a ? [a.x, a.y, a.z] : esfera();
-    const novo = { ...n, x: p[0], y: p[1], z: p[2], vx: 0, vy: 0, vz: 0, deg: 0, nb: [] };
+    const novo = { ...n, x: p[0], y: p[1], z: p[2], vx: 0, vy: 0, vz: 0, deg: 0, nb: [], nasc: a ? a.nasc || 0 : antigos.size ? performance.now() : 0 };
     porId.set(n.id, novo);
     return novo;
   });
@@ -334,7 +363,15 @@ async function carregarGrafo(manterCamera) {
     links.push({ s: a, t: b, ph: Math.random() });
     a.deg++; b.deg++; a.nb.push(b); b.nb.push(a);
   }
+  // quem acabou de aparecer nasce ao lado de uma nota que já existia, e não num canto qualquer
+  for (const n of nodes) {
+    if (!n.nasc || antigos.has(n.id)) continue;
+    const viz = n.nb.find((x) => antigos.has(x.id));
+    if (viz) { n.x = viz.x + (Math.random() - 0.5) * 30; n.y = viz.y + (Math.random() - 0.5) * 30; n.z = viz.z + (Math.random() - 0.5) * 30; }
+  }
   if (foco) foco = porId.get(foco.id) || null;
+  if (sobre) sobre = porId.get(sobre.id) || null;
+  esconderDica();
   if (caminho) { caminho = null; foco2 = null; }
   alpha = 1;
   if (!antigos.size) for (let i = 0; i < 300; i++) passo();
@@ -458,7 +495,7 @@ cv.addEventListener('pointermove', (e) => {
   }
   if (!arrasto) { if (e.pointerType === 'mouse') { sobre = pegar(p.x, p.y); cv.style.cursor = sobre ? 'pointer' : ''; } return; }
   const dx = p.x - arrasto.lx, dy = p.y - arrasto.ly; arrasto.lx = p.x; arrasto.ly = p.y;
-  if (!arrasto.moveu && Math.hypot(p.x - arrasto.sx, p.y - arrasto.sy) > 4) { arrasto.moveu = true; tw = null; mexeu(); }
+  if (!arrasto.moveu && Math.hypot(p.x - arrasto.sx, p.y - arrasto.sy) > 4) { arrasto.moveu = true; tw = null; mexeu(); sobre = null; }
   if (!arrasto.moveu) return;
   if (dim === '2d') pan2D(dx, dy);
   else if (modoVista === 'orbita') { if (arrasto.mover) arrastarMapa(dx, dy); else { esf.th -= dx * 0.006; esf.ph = limitar(esf.ph - dy * 0.006, 0.05, Math.PI - 0.05); } }
@@ -516,16 +553,33 @@ function pegar(px, py) {
   return melhor;
 }
 
+// ---------- dica ao passar o mouse ----------
+function atualizarDica() {
+  if (!dica) return;
+  const n = sobre;
+  if (!n || arrasto || pinca || !mapaOk() || !visivel(n) || (modoFoco && (foco || caminho) && !aceso(n))) { if (dicaDe || !dica.hidden) esconderDica(); return; }
+  let x, y;
+  if (dim === '2d' || !renderer) { const s = n._s; if (!s) { esconderDica(); return; } x = s.x; y = s.y - s.r * 1.25 - 8; }
+  else { dicaV = dicaV || new V3(); const s = naTela(n, dicaV); if (!s) { esconderDica(); return; } x = s.x; y = s.y - Math.min(s.r * 1.6, 90) - 8; }
+  if (dicaDe !== n) {
+    dicaDe = n; const T = TIPOS[n.tipo], lig = n.deg ? ` · ${n.deg} ${n.deg === 1 ? 'conexão' : 'conexões'}` : '';
+    dica.innerHTML = `<b>${esc(n.nome)}</b><span><i style="background:${T.c}"></i>${esc(T.um)}${lig}</span>`;
+    dica.hidden = false;
+  }
+  dica.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
+}
+
 // ---------- quadro a quadro ----------
 const t0 = performance.now();
 let ultimo = t0, quadros = 0, fpsT = t0;
 function quadro(agora) {
   requestAnimationFrame(quadro);
-  const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora;
+  const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora; dtQuadro = dt;
   passo();
   if (dim === '2d' || !renderer) { mover2D(dt, agora); desenhar2D(agora); }
   else { moverCamera(dt, agora); encherBuffers(agora); renderer.render(malhaNos.userData.cena, camera); escreverNomes(); }
   desenharCeu(agora);
+  atualizarDica();
   quadros++;
   if (agora - fpsT > 1000) {
     const fps = Math.round((quadros * 1000) / (agora - fpsT));
@@ -571,10 +625,11 @@ function encherBuffers(agora) {
   ordem.sort((a, b) => a._z - b._z);
   const u = malhaNos.userData; let i = 0;
   for (const n of ordem) {
-    const fantasma = n.tipo === 'fantasma';
-    u.aPos.array.set([n.x, n.y, n.z], i * 3); u.aCol.array.set(COR[n.tipo], i * 3); u.aSize.array[i] = raioMundo(n);
+    const fantasma = n.tipo === 'fantasma', ef = efeito(n, agora), c = COR[n.tipo], w = ef.w;
+    u.aPos.array.set([n.x, n.y, n.z], i * 3); u.aSize.array[i] = raioMundo(n) * ef.k;
+    u.aCol.array[i * 3] = c[0] + (1 - c[0]) * w; u.aCol.array[i * 3 + 1] = c[1] + (1 - c[1]) * w; u.aCol.array[i * 3 + 2] = c[2] + (1 - c[2]) * w;
     u.aA.array[i] = (aceso(n) ? 1 : 0.12) * (fantasma ? 0.8 : 1);
-    u.aGlow.array[i] = grandeNo(n) || n === foco || n === sobre ? 1 : 0.6;
+    u.aGlow.array[i] = (grandeNo(n) || n === foco || n === sobre ? 1 : 0.6) + ef.g;
     u.aRing.array[i] = n === foco || n === foco2 ? 1 : 0; i++;
   }
   malhaNos.geometry.instanceCount = i;
@@ -603,6 +658,7 @@ function escreverNomes() {
   const t = new V3(), temFoco = !!(foco || caminho), fa = modoVista === 'orbita' && !passeio ? esf.r * 0.85 : 170;
   for (let i = ordem.length - 1; i >= 0; i--) {
     const n = ordem[i];
+    if (n === dicaDe) continue;
     if ((n.tipo === 'fantasma' || n.tipo === 'conversa') && n !== sobre && n !== foco && !temFoco) continue;
     if (!aceso(n)) continue;
     const s = naTela(n, t); if (!s || s.x < -80 || s.x > W + 80 || s.y < -40 || s.y > H + 40) continue;
@@ -646,6 +702,36 @@ function montarCeu() {
   ceuBrilhos = Array.from({ length: nb }, () => ({ x: Math.random(), y: Math.random(), r: sortear(0.7, 1.4), a: sortear(0.5, 0.95), f: sortear(0.5, 1.8), ph: Math.random() * 6.28, c: COR_ESTRELA[(Math.random() * COR_ESTRELA.length) | 0] }));
 }
 const modPos = (v, m) => ((v % m) + m) % m;
+// Nebulosas: três nuvens de cor bem fracas, bem atrás das estrelas. As cores vêm do tema.
+// Cada uma é uma imagem pequena com gradiente, desenhada esticada (custa quase nada).
+const NEB = [
+  { x: 0.16, y: 0.24, r: 0.55, sx: 1.4, a: 0.16, v: 1.1, p: 0.03 },
+  { x: 0.82, y: 0.62, r: 0.62, sx: 1.15, a: 0.14, v: -0.8, p: 0.022 },
+  { x: 0.5, y: 0.98, r: 0.5, sx: 1.7, a: 0.12, v: 0.6, p: 0.026 },
+];
+function montarNebulosas() {
+  nebSprites = TEMAS[tema].nebulosas.map((cor) => {
+    const t = document.createElement('canvas'); t.width = t.height = 128;
+    const g = t.getContext('2d'); if (!g) return null;
+    const [R, G, B] = hexRgb(cor).map((v) => Math.round(v * 255)), c = (a) => `rgba(${R},${G},${B},${a})`;
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, c(1)); gr.addColorStop(0.3, c(0.62)); gr.addColorStop(0.6, c(0.2)); gr.addColorStop(0.82, c(0.05)); gr.addColorStop(1, c(0));
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return t;
+  });
+}
+function desenharNebulosas(t, cx, cy, parado) {
+  if (!nebSprites) montarNebulosas();
+  const base = Math.max(W, H);
+  NEB.forEach((b, i) => {
+    const img = nebSprites[i]; if (!img) return;
+    const ry = b.r * base, rx = ry * b.sx;
+    const x = modPos(b.x * (W + 2 * rx) + t * b.v + cx * b.p, W + 2 * rx) - rx, y = modPos(b.y * (H + 2 * ry) + t * b.v * 0.3 + cy * b.p, H + 2 * ry) - ry;
+    cctx.globalAlpha = b.a * (parado ? 1 : 0.85 + 0.15 * Math.sin(t * 0.06 + i * 2.1));
+    cctx.drawImage(img, x - rx, y - ry, rx * 2, ry * 2);
+  });
+  cctx.globalAlpha = 1;
+}
 function desenharCeu(agora) {
   if (!cctx || !ceuCamadas.length) return;
   const parado = calmo.matches, t = parado ? 0 : (agora - t0) / 1000, r = ceu._r || 1;
@@ -657,9 +743,11 @@ function desenharCeu(agora) {
     if (angAnt !== null) { let d = ang - angAnt; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; angAcum += d; }
     angAnt = ang; cx = angAcum * 520; cy = Math.asin(limitar(-e[9], -1, 1)) * 520;
   }
-  if (parado) { const k = `${cx | 0},${cy | 0},${ceuTam}`; if (k === ceuUlt) return; ceuUlt = k; }
+  if (parado) { const k = `${cx | 0},${cy | 0},${ceuTam},${tema}`; if (k === ceuUlt) return; ceuUlt = k; }
   const cw = ceu.width, ch = ceu.height;
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalAlpha = 1; cctx.clearRect(0, 0, cw, ch);
+  cctx.setTransform(r, 0, 0, r, 0, 0); desenharNebulosas(t, cx, cy, parado);
+  cctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const c of ceuCamadas) {
     const sx = modPos((-t * c.v + cx * c.p) * r, c.s), sy = modPos((-t * c.v * 0.35 + cy * c.p) * r, c.s);
     cctx.setTransform(1, 0, 0, 1, sx, sy); cctx.fillStyle = c.pat; cctx.fillRect(-sx, -sy, cw, ch);
@@ -763,21 +851,23 @@ function desenhar2D(agora) {
   for (const n of nodes) {
     n._s = null;
     if (!visivel(n) || (modoFoco && temFoco && !aceso(n))) continue;
-    const x = X(n), y = Y(n), r = Math.max(1.6, raio(n) * escala);
-    if (x < -r - 60 || x > W + r + 60 || y < -r - 60 || y > H + r + 60) continue;
-    n._s = { x, y, r };
+    const x = X(n), y = Y(n), r0 = Math.max(1.6, raio(n) * escala);
+    if (x < -r0 - 60 || x > W + r0 + 60 || y < -r0 - 60 || y > H + r0 + 60) continue;
+    const ef = efeito(n, agora), r = Math.max(0.01, r0 * ef.k);
+    n._s = { x, y, r: Math.max(r, r0 * 0.6) };
     const c = TIPOS[n.tipo].c, base = (aceso(n) ? 1 : 0.12) * (n.tipo === 'fantasma' ? 0.8 : 1);
     // halo suave (imagem pronta, mais leve que sombra) e núcleo nítido por cima
-    const forte = grandeNo(n) || n === foco || n === sobre, h = r * (brilho ? 3 : 2.45);
-    lctx.globalAlpha = Math.min(1, base * (forte ? 1 : 0.75) * (brilho ? 1.3 : 1)); lctx.drawImage(halo2D(c), x - h, y - h, h * 2, h * 2);
+    const forte = grandeNo(n) || n === foco || n === sobre, h = r * (brilho ? 3 : 2.45) * (1 + 0.25 * ef.g);
+    lctx.globalAlpha = Math.min(1, base * (forte ? 1 : 0.75) * (brilho ? 1.3 : 1) * (1 + 0.6 * ef.g)); lctx.drawImage(halo2D(c), x - h, y - h, h * 2, h * 2);
     lctx.globalAlpha = base; lctx.fillStyle = c; lctx.beginPath(); lctx.arc(x, y, r, 0, 6.2832); lctx.fill();
+    if (ef.w > 0.01) { lctx.globalAlpha = base * ef.w; lctx.fillStyle = '#ffffff'; lctx.beginPath(); lctx.arc(x, y, r, 0, 6.2832); lctx.fill(); }
     if (n === foco || n === foco2) { lctx.strokeStyle = '#ffffff'; lctx.lineWidth = 1.6; lctx.beginPath(); lctx.arc(x, y, r * 1.38, 0, 6.2832); lctx.stroke(); }
   }
   lctx.globalAlpha = 1;
   // nomes
   lctx.textAlign = 'center'; lctx.shadowColor = 'rgba(3,6,12,.95)'; lctx.shadowBlur = 4;
   for (const n of nodes) {
-    const s = n._s; if (!s || !aceso(n)) continue;
+    const s = n._s; if (!s || !aceso(n) || n === dicaDe) continue;
     if ((n.tipo === 'fantasma' || n.tipo === 'conversa') && n !== sobre && n !== foco && !temFoco) continue;
     if (!((mostrarNomes && grandeNo(n)) || temFoco || n === sobre || k > 1.8)) continue;
     lctx.fillStyle = n === foco ? '#ffffff' : '#e7f0fa';
