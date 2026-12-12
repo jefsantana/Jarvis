@@ -8,6 +8,7 @@
 ![Three.js](https://img.shields.io/badge/mapa%203D-Three.js-4ea8ff?logo=threedotjs&logoColor=white)
 ![Gemini](https://img.shields.io/badge/IA-Gemini%20gr%C3%A1tis-f5c84c?logo=googlegemini&logoColor=white)
 ![Obsidian](https://img.shields.io/badge/mem%C3%B3ria-compat%C3%ADvel%20com%20Obsidian-9b8cff?logo=obsidian&logoColor=white)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-8b949e)
 
 <img src="docs/tela-jarvis.png" alt="Tela do Jarvis: mapa 3D do cérebro no centro, painel lateral com inspetor e hubs, anel J.A.R.V.I.S. à direita e a conversa embaixo" width="100%">
 
@@ -201,6 +202,8 @@ Depois de `git pull`, rode `npm install` de novo antes do `npm start`, porque ve
 ## Autor
 
 O **Jarvis** foi idealizado, criado e desenvolvido por **[@jefsantana](https://github.com/jefsantana)**.
+
+Distribuído sob a [licença MIT](LICENSE): qualquer pessoa pode usar, mudar e compartilhar o código, desde que mantenha o aviso de autoria.
 
 Se usar, adaptar ou se inspirar neste projeto, dê os créditos e deixe uma ⭐ no repositório.
 
