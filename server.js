@@ -71,6 +71,7 @@ const rota = (metodo, padrao, fn) => rotas.push({ metodo, re: new RegExp('^' + p
 
 rota('GET', '/api/estado', () => ({
   config: getConfig(), personalidades: Object.keys(PERSONALIDADES), temChave: cerebro.temChave(),
+  temGemini: cerebro.temGemini(), ias: cerebro.resumoIAs(getConfig()),
   google: google.status(), memoria: vault.VAULT, versao: '1.0.0', pin: !!PIN,
 }));
 rota('GET', '/api/config', () => getConfig());
@@ -198,7 +199,8 @@ servidor.listen(PORT, HOST, () => {
   const cfg = getConfig();
   console.log(`\n  ${cfg.nome} está no ar: http://localhost:${PORT}`);
   console.log(`  Memória: ${vault.VAULT}`);
-  console.log(`  IA: ${cerebro.temChave() ? 'Gemini (' + cfg.modelo + ')' : 'modo local, sem chave do Gemini'}`);
+  const ias = cerebro.resumoIAs(cfg);
+  console.log(`  IA: ${ias.length ? ias.map((x) => `${x.provedor} (${x.modelo})`).join(', depois ') : 'modo local, sem chave de IA no .env'}`);
   console.log(`  Google: ${google.status().conectado ? 'conectado' : google.configurado() ? 'pronto para conectar em Configurações' : 'não configurado'}`);
   if (HOST === '0.0.0.0') console.log('  Rede: abra http://IP-DO-COMPUTADOR:' + PORT + ' no celular (mesmo Wi-Fi) e digite o PIN.');
   console.log('');

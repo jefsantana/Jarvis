@@ -649,10 +649,33 @@ $$('.tg').forEach((g) => g.addEventListener('click', async () => {
   else if (chave === 'pulsos') pulsos = on;
   else { await salvarConfig({ [chave]: on }); if (chave === 'maosLivres') atualizarEscuta(); }
 }));
+// Mostra embaixo do anel qual IA está respondendo. Antes da 1ª resposta, mostra a primeira da fila.
+let iaUsada = null;
+function nomeModelo(id) {
+  id = String(id || '').replace(/^models\//, '');
+  if (!/^gemini-/i.test(id)) return id; // Groq, Mistral e OpenAI: mostra o nome como está no .env
+  return id.replace(/^gemini-/i, 'Gemini ').replace(/-/g, ' ').replace(/\b(flash|lite|pro|latest)\b/gi, (w) => w[0].toUpperCase() + w.slice(1));
+}
+function mostrarIA(ia) {
+  if (ia) iaUsada = ia;
+  const fila = ESTADO.ias || [];
+  const atual = iaUsada || (fila[0] ? { ...fila[0], modelo: fila[0].provedor === 'Gemini' ? CFG.modelo : fila[0].modelo } : { provedor: 'Modo local', modelo: null });
+  const el = $('#iaUso');
+  el.classList.toggle('local', !atual.modelo);
+  el.classList.toggle('reserva', !!atual.reserva);
+  $('#iaNome').textContent = (atual.provedor || 'IA').toUpperCase() + (atual.reserva ? ' · RESERVA' : '');
+  $('#iaModelo').textContent = atual.modelo ? nomeModelo(atual.modelo) : 'sem chave de IA, só comandos simples';
+  el.title = atual.modelo
+    ? `Respondendo com ${atual.provedor}, modelo ${atual.modelo}` + (atual.reserva ? ' (a IA principal falhou, entrou a reserva)' : '') + (fila.length > 1 ? `. Reservas: ${fila.slice(1).map((x) => x.provedor).join(', ')}` : '')
+    : 'Coloque uma chave de IA no .env para conversar de verdade';
+}
 function atualizarHud() {
   marcarTg('maosLivres', !!CFG.maosLivres); marcarTg('vozAtiva', !!CFG.vozAtiva);
-  $('#mdChip').textContent = '◆ ' + (ESTADO.temChave ? CFG.modelo.toUpperCase() : 'MODO LOCAL');
-  $('#mdChip').title = ESTADO.temChave ? 'Modelo do Gemini' : 'Sem chave do Gemini: só comandos simples';
+  $('#mdChip').textContent = '◆ ' + (ESTADO.temGemini ? CFG.modelo.toUpperCase() : ESTADO.ias?.[0] ? ESTADO.ias[0].modelo.toUpperCase() : 'MODO LOCAL');
+  $('#mdChip').title = ESTADO.temChave ? 'Modelo escolhido em Configurações' : 'Sem chave de IA: só comandos simples';
+  // trocou o modelo em Configurações: a próxima resposta já usa o novo
+  if (iaUsada && iaUsada.provedor === 'Gemini' && !iaUsada.reserva) iaUsada = { ...iaUsada, modelo: CFG.modelo };
+  mostrarIA();
   $('#core').textContent = (CFG.nome || 'Jarvis').toUpperCase().split('').join('.') + '.';
   if ($('#core').textContent.length > 16) $('#core').textContent = (CFG.nome || 'Jarvis').toUpperCase();
   estado(null);
@@ -793,6 +816,7 @@ async function perguntar(texto) {
   ocupado = false;
 }
 async function depoisDaResposta(r) {
+  if (r.ia) mostrarIA(r.ia);
   if (r.acoes?.includes('notas')) await carregarGrafo(true);
   if (r.acoes?.includes('lembretes') && viewAtual === 'lembretes') carregarLembretes();
   if (r.acoes?.includes('contas') && viewAtual === 'contas') carregarContas();
@@ -1091,9 +1115,11 @@ async function carregarConfigView() {
     const v = CFG[el.dataset.cfg];
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
   });
-  $('#cfgIA').innerHTML = ESTADO.temChave
-    ? '<p>Chave do Gemini encontrada. O Jarvis conversa com IA.</p>'
-    : '<p>Sem chave do Gemini: o Jarvis só entende comandos simples.</p><ol><li>Crie uma chave grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</li><li>Cole no arquivo <code>.env</code> em <code>GEMINI_API_KEY=</code>.</li><li>Reinicie com <code>npm start</code>.</li></ol>';
+  const filaIA = (ESTADO.ias || []).map((x) => `<b>${esc(x.provedor)}</b> (${esc(x.provedor === 'Gemini' ? CFG.modelo : x.modelo)})`);
+  $('#cfgIA').innerHTML = (filaIA.length
+    ? `<p>IAs encontradas no .env, na ordem em que o Jarvis tenta: ${filaIA.join(', depois ')}. Se uma falhar, entra a próxima, e o anel mostra qual respondeu.</p>`
+    : '<p>Sem chave de IA: o Jarvis só entende comandos simples.</p>')
+    + (ESTADO.temGemini ? '' : '<ol><li>Crie uma chave grátis do Gemini em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</li><li>Cole no arquivo <code>.env</code> em <code>GEMINI_API_KEY=</code>.</li><li>Reinicie com <code>npm start</code>.</li></ol>');
   const g = ESTADO.google;
   $('#cfgGoogle').innerHTML = g.conectado
     ? `<p>Conectado${g.email ? ' como <b>' + esc(g.email) + '</b>' : ''}. O Jarvis só lê; não envia e-mails nem mexe na agenda.</p><button class="btn sm" id="bGoogleSair">Desconectar</button>`

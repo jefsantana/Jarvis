@@ -42,6 +42,14 @@ Sem nenhuma chave, ele já funciona no **modo local**: entende "bom dia", "lembr
 
 O modelo padrão é o `gemini-3.5-flash-lite`, que tem o maior limite grátis. Em Configurações você pode trocar pelo `gemini-3.8-flash`, que é mais inteligente e tem limite menor.
 
+### IAs reserva (opcional)
+
+Se você já tem chaves do Groq, do Mistral ou da OpenAI, cole no `.env` (`GROQ_API_KEY`, `MISTRAL_API_KEY`, `OPENAI_API_KEY`). O Jarvis tenta o Gemini primeiro e, se ele falhar, passa para a próxima da lista. No `GEMINI_API_KEY` dá para pôr mais de uma chave separada por vírgula.
+
+Embaixo do anel, o quadrinho **IA EM USO** mostra qual IA e qual modelo responderam a última mensagem. Fica amarelo quando quem respondeu foi uma reserva.
+
+O `.env` nunca vai para o GitHub (está no `.gitignore`). Não cole chaves em nenhum outro arquivo.
+
 ## Ligar Gmail e Agenda (grátis, só leitura)
 
 O Jarvis só **lê** a agenda e os e-mails. Ele não envia, não apaga e não muda nada.

@@ -159,6 +159,12 @@ textarea.inp{resize:vertical;line-height:1.5}
 .chip{font:600 10.5px var(--mono);letter-spacing:.08em;padding:4px 9px;border-radius:20px;border:1px solid rgba(61,220,151,.5);color:var(--green);background:rgba(61,220,151,.07);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mode{font:600 10px var(--mono);letter-spacing:.08em;padding:3px 9px;border-radius:8px;border:1px solid #2a4a6a;color:#9cc0e0;background:#0b1626;cursor:pointer}
 .mode.on{border-color:#7cc4ff;color:#d8eeff;box-shadow:0 0 8px rgba(124,196,255,.4)}
+#iaUso{width:190px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 8px;border-radius:10px;border:1px solid rgba(124,196,255,.35);background:rgba(11,22,38,.8);font-family:var(--mono);text-align:center}
+#iaUso small{font-size:9px;letter-spacing:.14em;color:var(--muted)}
+#iaUso b{font-size:11.5px;letter-spacing:.06em;color:#d8eeff;font-weight:600}
+#iaUso span{font-size:10px;color:#9cc0e0;max-width:176px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#iaUso.reserva{border-color:rgba(245,200,76,.6)} #iaUso.reserva b{color:#f5c84c}
+#iaUso.local{border-color:#2a4a6a} #iaUso.local b{color:var(--muted)}
 #think{font:11px var(--mono);color:#b9cbe0;min-height:16px;text-align:center}
 .tg{width:190px;display:flex;justify-content:space-between;align-items:center;padding:7px 12px;border-radius:10px;border:1px solid #2a4a6a;background:rgba(11,22,38,.8);font:600 11px var(--mono);letter-spacing:.1em;cursor:pointer;color:#cfe0f0;user-select:none}
 .tg em{font-style:normal;font-weight:400;color:var(--muted)}
