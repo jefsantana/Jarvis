@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/
+memoria/.lixeira/
+.DS_Store
+*.log
+memoria/conversas/2*.md

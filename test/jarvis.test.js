@@ -1,0 +1,64 @@
+// Testes rápidos: rode com `npm test`. Usam uma pasta de memória temporária.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-teste-'));
+process.env.JARVIS_MEMORIA = tmp;
+const { entenderQuando } = await import('../lib/util.js');
+const vault = await import('../lib/vault.js');
+
+// sexta-feira, 11/12/2026, 22:30
+const agora = new Date(2026, 11, 11, 22, 30);
+
+test('entende datas e horas em português', () => {
+  const casos = [
+    ['pagar o boleto do carro amanhã às 10h', '2026-12-12', '10:00', 'pagar o boleto do carro'],
+    ['reunião segunda às 9', '2026-12-14', '09:00', 'reunião'],
+    ['tirar o bolo daqui a 20 minutos', '2026-12-11', '22:50', 'tirar o bolo'],
+    ['dentista dia 15 às 3 da tarde', '2026-12-15', '15:00', 'dentista'],
+    ['renovar a CNH 20/12', '2026-12-20', '09:00', 'renovar a CNH'],
+    ['ligar para a mãe depois de amanhã', '2026-12-13', '09:00', 'ligar para a mãe'],
+  ];
+  for (const [frase, data, hora, texto] of casos) {
+    const r = entenderQuando(frase, agora);
+    assert.ok(r, frase);
+    assert.equal(r.data, data, frase);
+    assert.equal(r.hora, hora, frase);
+    assert.equal(r.resto, texto, frase);
+  }
+  assert.equal(entenderQuando('regar as plantas', agora), null);
+});
+
+test('lembretes: cria, conclui e apaga', () => {
+  const it = vault.addItem('lembretes', { texto: 'regar as plantas', data: '2026-12-12', hora: '08:00' });
+  let lista = vault.listItems('lembretes');
+  assert.equal(lista.length, 1);
+  vault.toggleItem('lembretes', it.id);
+  lista = vault.listItems('lembretes');
+  assert.equal(lista[0].feito, true);
+  vault.deleteItem('lembretes', lista[0].id);
+  assert.equal(vault.listItems('lembretes').length, 0);
+});
+
+test('contas mensais: pagar cria a do mês seguinte', () => {
+  const it = vault.addItem('contas', { nome: 'Internet', valor: 'R$ 100,00', data: '2026-12-10', repetir: 'mensal' });
+  vault.toggleItem('contas', it.id);
+  const lista = vault.listItems('contas');
+  assert.equal(lista.length, 2);
+  assert.ok(lista.some((x) => x.feito && x.data === '2026-12-10'));
+  assert.ok(lista.some((x) => !x.feito && x.data === '2027-01-10'));
+});
+
+test('notas: links viram ligações no mapa e nomes perigosos são recusados', () => {
+  vault.writeNote('Casa/Casa', '# Casa\n\nVer [[Lista de mercado]] #casa');
+  const g = vault.graph();
+  assert.ok(g.nodes.some((n) => n.id === 'n:Casa/Casa'));
+  assert.ok(g.nodes.some((n) => n.tipo === 'fantasma' && n.nome === 'Lista de mercado'));
+  assert.throws(() => vault.readNote('../server'));
+  assert.throws(() => vault.writeNote('../../fora', 'x'));
+});
+
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
