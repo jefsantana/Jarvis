@@ -6,3 +6,11 @@ memoria/
 .DS_Store
 *.log
 dist-demo/
+# Arquivos de editor e do Windows
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+# Variações do .env com chaves
+.env.*
+!.env.example
