@@ -6,6 +6,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Número com a palavra no singular ou no plural: qtd(1, 'nota', 'notas') dá "1 nota". */
+const qtd = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 /**
  * Teclado e leitor de tela: os interruptores e chips que são <div> ou <span> passam a funcionar
@@ -451,7 +453,7 @@ async function carregarGrafo(manterCamera) {
   prepararBuffers();
   montarFiltro(); montarHubs();
   const notas = nodes.filter((n) => n.nota).length;
-  $('#cerebroInfo').textContent = `${notas} notas · ${links.length} ligações`;
+  $('#cerebroInfo').textContent = `${qtd(notas, 'nota', 'notas')} · ${qtd(links.length, 'ligação', 'ligações')}`;
   if (!foco) inspetorVazio();
   if (!manterCamera) setTimeout(ajustar, 600);
 }
@@ -1087,8 +1089,8 @@ function montarFiltro() {
   const focado = el.contains(document.activeElement) ? document.activeElement.dataset.tipo : null;
   el.innerHTML = '';
   const vistos = nodes.filter(visivel).length;
-  $('#flTotal').textContent = vistos === nodes.length ? `${nodes.length} pontos` : `${vistos} de ${nodes.length} pontos`;
-  $('#flTotal').title = `${nodes.filter((n) => n.nota).length} notas e ${links.length} ligações no cérebro`;
+  $('#flTotal').textContent = vistos === nodes.length ? qtd(nodes.length, 'ponto', 'pontos') : `${vistos} de ${qtd(nodes.length, 'ponto', 'pontos')}`;
+  $('#flTotal').title = `${qtd(nodes.filter((n) => n.nota).length, 'nota', 'notas')} e ${qtd(links.length, 'ligação', 'ligações')} no cérebro`;
   for (const k in TIPOS) {
     const c = nodes.filter((n) => n.tipo === k).length; if (!c) continue;
     const d = document.createElement('div'); d.className = 'fl' + (escondidos.has(k) ? ' off' : '');
@@ -1414,7 +1416,7 @@ function acenderFontes(fontes) {
   focar(nos[0], true);
   if (nos.length > 1) {
     caminho = new Set(nos); foco2 = null;
-    insp.innerHTML = `<b>Fontes da resposta</b><br><span class="tag" style="background:${TEMAS[tema].destaque}22;color:${TEMAS[tema].destaque}">${nos.length} notas acesas no mapa</span>` +
+    insp.innerHTML = `<b>Fontes da resposta</b><br><span class="tag" style="background:${TEMAS[tema].destaque}22;color:${TEMAS[tema].destaque}">${nos.length === 1 ? '1 nota acesa' : `${nos.length} notas acesas`} no mapa</span>` +
       `<div class="rel">${nos.map((x) => `<span data-id="${esc(x.id)}">${esc(x.nome)}</span>`).join('')}</div>`;
   }
   return true;
@@ -1963,7 +1965,7 @@ async function iniciar() {
   const u = new URLSearchParams(location.search);
   if (u.get('google')) { toast(u.get('google'), 5000); history.replaceState(null, '', '/'); abrirView('config', true); }
   bolha(CFG.nome, ESTADO.temChave
-    ? `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Seu cérebro tem ${nodes.filter((n) => n.nota).length} notas. Pergunte algo ou diga "bom dia".`
+    ? `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Seu cérebro tem ${qtd(nodes.filter((n) => n.nota).length, 'nota', 'notas')}. Pergunte algo ou diga "bom dia".`
     : `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Estou no modo local: entendo "bom dia", "lembre-me de..." e "anota: ...". Coloque a chave grátis do Gemini para conversar de verdade.`);
   atualizarEscuta();
   atualizarBotaoAvisos();
