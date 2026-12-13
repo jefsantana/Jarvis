@@ -240,3 +240,15 @@ test('datas: madrugada e "12 da noite"', () => {
   assert.equal(entenderQuando('almoço amanhã às 12 da tarde', agora).hora, '12:00');
   assert.equal(entenderQuando('café amanhã às 7 da manhã', agora).hora, '07:00');
 });
+
+test('datas: "daqui a meia hora" e números por extenso', () => {
+  const agora = new Date(2026, 11, 13, 10, 0);
+  const meia = entenderQuando('tirar o bolo do forno daqui a meia hora', agora);
+  assert.equal(meia.hora, '10:30');
+  assert.equal(meia.resto, 'tirar o bolo do forno');
+  assert.equal(entenderQuando('ligar para a Ana daqui a uma hora', agora).hora, '11:00');
+  assert.equal(entenderQuando('sair daqui a uma hora e meia', agora).hora, '11:30');
+  assert.equal(entenderQuando('desligar a panela em dez minutos', agora).hora, '10:10');
+  assert.equal(entenderQuando('buscar o carro em 2 horas', agora).hora, '12:00');
+  assert.equal(entenderQuando('reunião daqui a três horas', agora).hora, '13:00');
+});
