@@ -70,3 +70,12 @@ test('agenda: o mesmo convite em duas agendas aparece uma vez só', async () => 
   const lista = await google.eventos(2);
   assert.deepEqual(lista.map((e) => e.titulo), ['Reunião do projeto', 'Almoço', 'Reunião do projeto']);
 });
+
+test('Gmail: o remetente sem nome aparece pelo endereço, e não em branco', () => {
+  assert.equal(google.remetente('"Ana Souza" <ana@exemplo.com>'), 'Ana Souza');
+  assert.equal(google.remetente('Banco <avisos@banco.com>'), 'Banco');
+  assert.equal(google.remetente('<avisos@banco.com>'), 'avisos@banco.com');
+  assert.equal(google.remetente('loja@exemplo.com'), 'loja@exemplo.com');
+  assert.equal(google.remetente('"" <vazio@exemplo.com>'), 'vazio@exemplo.com');
+  assert.equal(google.remetente(undefined), '');
+});
