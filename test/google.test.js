@@ -54,3 +54,19 @@ test('agenda: compromissos de agendas com fusos diferentes ficam na ordem da hor
   ];
   assert.deepEqual(ordenarEventos(comDiaInteiro).map((e) => e.titulo), ['Feriado amanhã', 'Meia-noite', 'Amanhã cedo']);
 });
+
+test('agenda: o mesmo convite em duas agendas aparece uma vez só', async () => {
+  fs.writeFileSync(path.join(tmp, 'google-token.json'), JSON.stringify({ access_token: 'ok', refresh_token: 'r', expira: Date.now() + 3600000 }));
+  const convite = { iCalUID: 'abc@google.com', summary: 'Reunião do projeto', start: { dateTime: '2026-12-14T10:00:00-03:00' }, end: { dateTime: '2026-12-14T11:00:00-03:00' } };
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('calendarList')) return json({ items: [{ id: 'eu', summary: 'Pessoal' }, { id: 'time', summary: 'Time' }] });
+    const agenda = decodeURIComponent(u.split('/calendars/')[1].split('/')[0]);
+    const itens = [convite];
+    // a mesma série em outro dia não é repetição; um evento sem iCalUID também entra
+    if (agenda === 'time') itens.push({ ...convite, start: { dateTime: '2026-12-15T10:00:00-03:00' } }, { summary: 'Almoço', start: { dateTime: '2026-12-14T12:00:00-03:00' } });
+    return json({ items: itens });
+  };
+  const lista = await google.eventos(2);
+  assert.deepEqual(lista.map((e) => e.titulo), ['Reunião do projeto', 'Almoço', 'Reunião do projeto']);
+});
