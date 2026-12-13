@@ -252,3 +252,17 @@ test('datas: "daqui a meia hora" e números por extenso', () => {
   assert.equal(entenderQuando('buscar o carro em 2 horas', agora).hora, '12:00');
   assert.equal(entenderQuando('reunião daqui a três horas', agora).hora, '13:00');
 });
+
+test('datas: "às 9 e meia" e outros minutos falados', () => {
+  const agora = new Date(2026, 11, 13, 10, 0);
+  const r = entenderQuando('dentista amanhã às 9 e meia', agora);
+  assert.equal(r.hora, '09:30');
+  assert.equal(r.resto, 'dentista');
+  assert.equal(entenderQuando('reunião amanhã às 3 e meia da tarde', agora).hora, '15:30');
+  assert.equal(entenderQuando('remédio amanhã às 8 e quinze', agora).hora, '08:15');
+  assert.equal(entenderQuando('ônibus amanhã às 7 e quarenta e cinco', agora).hora, '07:45');
+  assert.equal(entenderQuando('aula amanhã às 8 e 10 minutos', agora).hora, '08:10');
+  const pao = entenderQuando('comprar pão amanhã às 9 e 2 litros de leite', agora);
+  assert.equal(pao.hora, '09:00', 'sem "minutos", um número solto depois do "e" não vira minuto');
+  assert.equal(entenderQuando('amanhã às 10:15 e meia dúzia de ovos', agora).hora, '10:15');
+});
