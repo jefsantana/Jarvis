@@ -84,7 +84,7 @@
           <button class="btn" id="edPerguntar">Perguntar sobre esta nota</button>
           <button class="btn" id="edLer">Ler em voz alta</button>
           <button class="btn dang" id="edApagar">Apagar</button>
-          <span id="edStatus" class="sub"></span>
+          <span id="edStatus" class="sub" aria-live="polite"></span>
         </div>
         <div class="hint">Use [[Nome da nota]] para ligar notas e #etiqueta para agrupar. Apagar manda a nota para a pasta .lixeira.</div>
       </div>
@@ -128,7 +128,7 @@
 
     <!-- CONFIGURAÇÕES -->
     <section class="view" data-view="config">
-      <div class="vh"><h3>Configurações</h3><span class="sub" id="cfgSalvo"></span></div>
+      <div class="vh"><h3>Configurações</h3><span class="sub" id="cfgSalvo" aria-live="polite"></span></div>
       <h4>Assistente</h4>
       <label class="fld">Nome do assistente<input class="inp" data-cfg="nome"></label>
       <label class="fld">Como ele te chama<input class="inp" data-cfg="usuario" placeholder="Seu nome"></label>
@@ -221,7 +221,7 @@
   </div>
 
   <div id="bottom">
-    <div id="bubble" class="panel"><small>Jarvis</small><span id="bubbleTxt">Carregando seu cérebro…</span></div>
+    <div id="bubble" class="panel"><small>Jarvis</small><span id="bubbleTxt" aria-live="polite">Carregando seu cérebro…</span></div>
     <div class="qs" id="quick"><span class="q">bom dia</span><span class="q">lembre-me de ...</span><span class="q">o que tenho amanhã?</span><span class="q">anota: </span><span class="q">pesquise: </span></div>
     <div id="focoNota" hidden><span>Conversando sobre a nota <b id="focoNome"></b></span><button class="x" id="focoSair" title="Voltar à conversa normal" aria-label="Voltar à conversa normal">×</button></div>
     <div class="bar">
@@ -240,7 +240,7 @@
     </div>
   </div>
 
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <div id="gate" hidden>
     <form id="fPin" class="panel">
@@ -249,7 +249,7 @@
       <p>Digite o PIN para entrar.</p>
       <input class="inp" type="password" name="pin" inputmode="numeric" autocomplete="current-password" aria-label="PIN" required>
       <button class="btn pri wide">Entrar</button>
-      <span class="sub" id="pinErro"></span>
+      <span class="sub" id="pinErro" role="alert"></span>
     </form>
   </div>
 </div>
