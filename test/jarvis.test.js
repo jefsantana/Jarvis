@@ -488,3 +488,10 @@ test('bom dia no modo local: "já venceu" para uma conta e "já venceram" para v
     for (const k of CHAVES) if (guardadas[k] !== undefined) process.env[k] = guardadas[k];
   }
 });
+
+test('contagem: "1 e-mail não lido" no singular e "3 e-mails não lidos" no plural', async () => {
+  const { contagem } = await import('../lib/util.js');
+  assert.equal(contagem(1, 'e-mail não lido', 'e-mails não lidos'), '1 e-mail não lido');
+  assert.equal(contagem(3, 'e-mail não lido', 'e-mails não lidos'), '3 e-mails não lidos');
+  assert.equal(contagem(0, 'nota', 'notas'), '0 notas');
+});
