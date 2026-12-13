@@ -279,3 +279,13 @@ test('datas: hora por extenso depois de "às"', () => {
   assert.equal(camisas.hora, '09:00', 'sem crase não é hora');
   assert.equal(camisas.resto, 'lavar as duas camisas');
 });
+
+test('datas: "segunda que vem" não deixa "que vem" no texto do lembrete', () => {
+  const agora = new Date(2026, 11, 13, 10, 0); // domingo
+  const r = entenderQuando('dentista segunda que vem às 10', agora);
+  assert.equal(r.data, '2026-12-14');
+  assert.equal(r.hora, '10:00');
+  assert.equal(r.resto, 'dentista');
+  assert.equal(entenderQuando('pagar a escola na sexta-feira da semana que vem', agora).resto, 'pagar a escola');
+  assert.equal(entenderQuando('feira no sábado da próxima semana', agora).resto, 'feira');
+});
