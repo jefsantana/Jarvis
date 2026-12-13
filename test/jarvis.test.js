@@ -196,3 +196,14 @@ test('notas: o nome é achado sem diferenciar maiúsculas e acentos', () => {
   // o mesmo texto escrito com acentos separados (como o macOS grava nomes de arquivo)
   assert.equal(vault.normaliza('Ação'), 'acao');
 });
+
+test('notas: um atalho quebrado na pasta de memória não derruba a lista', (t) => {
+  const pasta = path.join(vault.VAULT, 'Atalhos');
+  fs.mkdirSync(pasta, { recursive: true });
+  vault.writeNote('Atalhos/Boa', '# Boa');
+  try { fs.symlinkSync(path.join(pasta, 'nao-existe.md'), path.join(pasta, 'Quebrada.md')); }
+  catch { t.skip('este sistema não deixa criar atalhos'); return; }
+  const ids = vault.listNotes().map((n) => n.id);
+  assert.ok(ids.includes('Atalhos/Boa'));
+  assert.ok(!ids.includes('Atalhos/Quebrada'));
+});
