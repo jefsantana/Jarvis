@@ -33,12 +33,18 @@ let CFG = {}, ESTADO = {};
 
 // ---------- API ----------
 async function api(caminho, opts = {}) {
-  const r = await fetch('/api' + caminho, {
-    method: opts.method || 'GET',
-    headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : {},
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    credentials: 'same-origin',
-  });
+  let r;
+  try {
+    r = await fetch('/api' + caminho, {
+      method: opts.method || 'GET',
+      headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : {},
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      credentials: 'same-origin',
+    });
+  } catch {
+    // o navegador só diz "Failed to fetch"; o motivo mais comum é o servidor ter sido fechado
+    throw new Error('O Jarvis não respondeu. Ele ainda está aberto no computador?');
+  }
   if (r.status === 401) { mostrarPin(); throw new Error('PIN necessário'); }
   const tipo = r.headers.get('content-type') || '';
   const dado = tipo.includes('json') ? await r.json() : await r.blob();
