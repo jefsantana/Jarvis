@@ -86,7 +86,15 @@ function estatico(req, res, url) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Não encontrado');
   }
-  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(full)] || 'application/octet-stream', 'Content-Length': fs.statSync(full).size, 'Cache-Control': 'no-cache' });
+  const st = fs.statSync(full);
+  // "no-cache" faz o navegador perguntar se mudou; com a etiqueta, a resposta é um 304 vazio
+  // em vez do arquivo inteiro de novo (faz diferença no celular pelo Wi-Fi)
+  const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+    return res.end();
+  }
+  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(full)] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache', ETag: etag });
   if (req.method === 'HEAD') return res.end(); // HEAD pede só os cabeçalhos
   fs.createReadStream(full).pipe(res);
 }
