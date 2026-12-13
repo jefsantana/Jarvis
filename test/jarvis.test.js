@@ -469,3 +469,22 @@ test('lembretes: um lembrete diário esquecido por dias volta para hoje, e não 
     if (contasAntes != null) vault.writeNote('Contas', contasAntes); else vault.deleteNote('Contas');
   }
 });
+
+test('bom dia no modo local: "já venceu" para uma conta e "já venceram" para várias', async () => {
+  const cerebro = await import('../lib/cerebro.js');
+  const CHAVES = ['GEMINI_API_KEY', 'GROQ_API_KEY', 'MISTRAL_API_KEY', 'OPENAI_API_KEY'];
+  const guardadas = Object.fromEntries(CHAVES.map((k) => [k, process.env[k]]));
+  for (const k of CHAVES) delete process.env[k];
+  const cfg = { nome: 'Jarvis', personalidade: 'mordomo', humor: 40, diasContas: 7 };
+  // contas de testes anteriores podem já ter vencido, conforme o dia em que o teste roda
+  for (const c of vault.listItems('contas')) vault.deleteItem('contas', c.id);
+  try {
+    vault.addItem('contas', { nome: 'Conta de água', data: '2020-01-05' });
+    assert.match((await cerebro.conversar('bom dia', [], cfg)).texto, /Atenção: Conta de água já venceu\./);
+    vault.addItem('contas', { nome: 'Conta de gás', data: '2020-01-06' });
+    assert.match((await cerebro.conversar('bom dia', [], cfg)).texto, /Atenção: Conta de água, Conta de gás já venceram\./);
+  } finally {
+    for (const c of vault.listItems('contas')) vault.deleteItem('contas', c.id);
+    for (const k of CHAVES) if (guardadas[k] !== undefined) process.env[k] = guardadas[k];
+  }
+});
