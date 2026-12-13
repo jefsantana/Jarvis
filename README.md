@@ -44,7 +44,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. |
 | ⏰ **Lembretes e contas** | Entende datas faladas em português ("amanhã às 10", "dia 15", "daqui a 20 minutos"), avisa na hora e cria sozinho a conta do mês seguinte quando você paga a atual. |
 | ⚡ **Skills** | Receitas em `.md` que ensinam o Jarvis a fazer algo, como o resumo de "bom dia". Liga e desliga com um toque. |
-| 🤖 **IA com reservas** | Gemini primeiro e, se ele falhar, Groq, Mistral ou OpenAI. O quadro **IA EM USO** mostra quem respondeu. Sem nenhuma chave, ele funciona no modo local. |
+| 🤖 **IA com a sua chave** | Coloque a sua própria chave de API no arquivo `.env` para usar a IA que preferir, como Gemini, Groq, Mistral ou OpenAI. |
 | 📅 **Gmail e Agenda** | Lê os compromissos do dia e os e-mails não lidos. Nunca envia, apaga ou muda nada. |
 | 📱 **Celular** | Abre pela rede Wi-Fi de casa, protegido por PIN. |
 | 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Todos usam o mesmo fundo preto; muda só a cor de destaque do anel, das respostas e do mapa. Troque nos botões embaixo do anel ou em Ajustes > Aparência. |
