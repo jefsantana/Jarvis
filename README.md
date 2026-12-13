@@ -224,7 +224,9 @@ jarvis/
 npm test
 ```
 
-Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, o mapa, a proteção do servidor, o histórico de conversas, as respostas com fonte e a nota da pesquisa na web. A IA e o Google são testados com respostas de mentira, sem internet.
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, as respostas com fonte e a nota da pesquisa na web. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
+
+Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo salvo.
 
 No GitHub, cada pull request roda os testes no Node 20 e no 22 (`.github/workflows/testes.yml`).
 
