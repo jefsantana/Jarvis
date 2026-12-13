@@ -56,8 +56,16 @@ function mostrarPin() { $('#gate').hidden = false; $('#fPin input').focus(); }
 $('#fPin').addEventListener('submit', async (e) => {
   e.preventDefault();
   const pin = new FormData(e.target).get('pin');
-  const r = await fetch('/api/pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
-  if (r.ok) { $('#gate').hidden = true; iniciar(); } else $('#pinErro').textContent = 'PIN errado.';
+  const campo = e.target.querySelector('input[name="pin"]');
+  let r;
+  try {
+    r = await fetch('/api/pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+  } catch { $('#pinErro').textContent = 'O Jarvis não respondeu. Ele ainda está aberto no computador?'; return; }
+  if (r.ok) { $('#pinErro').textContent = ''; $('#gate').hidden = true; iniciar(); return; }
+  // 429: muitas tentativas seguidas; o servidor diz quanto esperar
+  const dado = await r.json().catch(() => ({}));
+  $('#pinErro').textContent = r.status === 429 ? (dado.erro || 'Muitas tentativas. Espere um minuto.') : 'PIN errado.';
+  campo.value = ''; campo.focus();
 });
 
 // ============================================================
