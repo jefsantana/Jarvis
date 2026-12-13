@@ -6,6 +6,23 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * Teclado e leitor de tela: os interruptores e chips que são <div> ou <span> passam a funcionar
+ * com Tab, Enter e Espaço, e dizem se estão ligados (a classe "on" vira aria-checked ou aria-pressed).
+ */
+function comoBotao(el, papel = 'button', ligado = () => el.classList.contains('on')) {
+  el.setAttribute('role', papel);
+  el.tabIndex = 0;
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+  });
+  if (papel === 'button' && !el.classList.contains('mode')) return;
+  const attr = papel === 'switch' ? 'aria-checked' : 'aria-pressed';
+  const sync = () => el.setAttribute(attr, String(ligado()));
+  sync();
+  new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['class'] });
+}
 const isMobile = () => window.matchMedia('(max-width:820px)').matches;
 const pad = (n) => String(n).padStart(2, '0');
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -1040,7 +1057,9 @@ function montarHubs() {
   });
 }
 function montarFiltro() {
-  const el = $('#fls'); el.innerHTML = '';
+  const el = $('#fls');
+  const focado = el.contains(document.activeElement) ? document.activeElement.dataset.tipo : null;
+  el.innerHTML = '';
   const vistos = nodes.filter(visivel).length;
   $('#flTotal').textContent = vistos === nodes.length ? `${nodes.length} pontos` : `${vistos} de ${nodes.length} pontos`;
   $('#flTotal').title = `${nodes.filter((n) => n.nota).length} notas e ${links.length} ligações no cérebro`;
@@ -1050,7 +1069,10 @@ function montarFiltro() {
     d.innerHTML = `<i style="background:${TIPOS[k].c}"></i>${TIPOS[k].n}<em>${c}</em>`;
     d.title = escondidos.has(k) ? 'Escondido: clique para mostrar' : 'Clique para esconder';
     d.onclick = () => { if (k === 'nucleo') return; escondidos.has(k) ? escondidos.delete(k) : escondidos.add(k); montarFiltro(); sincronizarExibicao(); alpha = Math.max(alpha, 0.5); if (foco && !visivel(foco)) focar(null); };
+    d.dataset.tipo = k;
+    comoBotao(d, 'switch', () => !escondidos.has(k));
     el.appendChild(d);
+    if (focado === k) d.focus();
   }
 }
 function sincronizarExibicao() { $('#dTag').checked = !escondidos.has('tag'); $('#dConv').checked = !escondidos.has('conversa'); }
@@ -1891,5 +1913,8 @@ async function iniciar() {
   checarLembretes();
   setInterval(checarLembretes, 30000);
 }
+$$('.tg').forEach((el) => comoBotao(el, 'switch'));
+$$('.chips .mode').forEach((el) => comoBotao(el));
+$$('#quick .q').forEach((el) => comoBotao(el));
 function saudacaoAgora() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
 iniciar();
