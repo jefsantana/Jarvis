@@ -207,3 +207,14 @@ test('notas: um atalho quebrado na pasta de memória não derruba a lista', (t) 
   assert.ok(ids.includes('Atalhos/Boa'));
   assert.ok(!ids.includes('Atalhos/Quebrada'));
 });
+
+test('.env: arquivo salvo pelo Bloco de Notas com BOM no começo', () => {
+  const arq = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-env-')), '.env');
+  fs.writeFileSync(arq, '﻿JT_PRIMEIRA=chave-de-teste\r\nJT_SEGUNDA=2\r\n', 'utf8');
+  delete process.env.JT_PRIMEIRA; delete process.env.JT_SEGUNDA;
+  loadEnv(arq);
+  assert.equal(process.env.JT_PRIMEIRA, 'chave-de-teste', 'a primeira linha também vale');
+  assert.equal(process.env.JT_SEGUNDA, '2');
+  delete process.env.JT_PRIMEIRA; delete process.env.JT_SEGUNDA;
+  fs.rmSync(path.dirname(arq), { recursive: true, force: true });
+});
