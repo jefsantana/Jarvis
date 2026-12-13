@@ -229,3 +229,14 @@ test('datas: dia, mês ou minuto que não existem não viram data nem hora', () 
   assert.equal(ok.hora, '09:45');
   assert.equal(entenderQuando('pagar 30/11', agora).data, '2027-11-30');
 });
+
+test('datas: madrugada e "12 da noite"', () => {
+  const agora = new Date(2026, 11, 13, 10, 0);
+  const r1 = entenderQuando('tomar o voo amanhã às 3 da madrugada', agora);
+  assert.equal(r1.hora, '03:00');
+  assert.equal(r1.resto, 'tomar o voo');
+  assert.equal(entenderQuando('desligar o forno amanhã às 12 da noite', agora).hora, '00:00');
+  assert.equal(entenderQuando('jantar amanhã às 8 da noite', agora).hora, '20:00');
+  assert.equal(entenderQuando('almoço amanhã às 12 da tarde', agora).hora, '12:00');
+  assert.equal(entenderQuando('café amanhã às 7 da manhã', agora).hora, '07:00');
+});
