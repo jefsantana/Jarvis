@@ -52,8 +52,11 @@ async function api(caminho, opts = {}) {
   }
   if (r.status === 401) { mostrarPin(); throw new Error('PIN necessário'); }
   const tipo = r.headers.get('content-type') || '';
-  const dado = tipo.includes('json') ? await r.json() : await r.blob();
-  if (!r.ok) throw new Error(dado.erro || 'Erro ' + r.status);
+  // resposta cortada ou trocada no caminho (Wi-Fi caindo, proxy) não vira "Unexpected token" na tela
+  const quebrada = {};
+  const dado = tipo.includes('json') ? await r.json().catch(() => quebrada) : await r.blob();
+  if (!r.ok) throw new Error(dado?.erro || 'Erro ' + r.status);
+  if (dado === quebrada) throw new Error('A resposta do Jarvis chegou incompleta. Tente de novo.');
   return dado;
 }
 let toastT;
