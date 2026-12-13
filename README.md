@@ -232,6 +232,8 @@ Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo sa
 
 No GitHub, cada pull request roda os testes no Node 20 e no 22 (`.github/workflows/testes.yml`).
 
+Quer ajudar? O passo a passo está em [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Atualizar
 
 Depois de `git pull`, rode `npm install` de novo antes do `npm start`, porque versões novas podem trazer bibliotecas novas.
