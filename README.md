@@ -175,6 +175,18 @@ Reinicie e abra `http://IP-DO-COMPUTADOR:3000` no celular. Sem https o navegador
 
 </details>
 
+<details>
+<summary><b>Se algo não funcionar</b></summary>
+
+- **"A porta 3000 já está em uso"**: o Jarvis já está aberto em outra janela. Feche a outra ou coloque `PORT=3001` no `.env`.
+- **O mapa aparece só em 2D**: rode `npm install` e reinicie. Se continuar, o navegador não liberou o 3D (WebGL); o mapa 2D funciona igual.
+- **A voz soa robótica**: a voz neural precisa do `npm install` e de internet. Sem ela, o Jarvis usa a voz do próprio navegador.
+- **A IA demora e desiste**: o Jarvis espera 60 segundos. Para esperar mais, coloque `JARVIS_ESPERA_IA=120` no `.env`.
+- **"Muitos pedidos seguidos"**: há um limite de perguntas e de tentativas de PIN por minuto. Espere o tempo que aparece na mensagem.
+- **O celular não abre**: confira `HOST=0.0.0.0` e `JARVIS_PIN` no `.env` e se o celular está na mesma rede Wi-Fi.
+
+</details>
+
 ## Estrutura
 
 ```
