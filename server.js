@@ -111,7 +111,7 @@ rota('POST', '/api/notas', ({ corpo }) => {
   const pasta = corpo.pasta ? String(corpo.pasta).split('/').map(vault.nomeLimpo).filter(Boolean).join('/') + '/' : '';
   let id = pasta + titulo, i = 2;
   while (vault.noteExists(id)) id = `${pasta}${titulo} ${i++}`;
-  vault.writeNote(id, corpo.conteudo ?? `# ${titulo}\n\n`);
+  vault.writeNote(id, corpo.conteudo == null ? `# ${titulo}\n\n` : String(corpo.conteudo));
   return { ok: true, id };
 });
 rota('DELETE', '/api/notas/:id', ({ p }) => ({ ok: vault.deleteNote(p.id) }));
