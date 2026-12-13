@@ -320,3 +320,11 @@ test('histórico: um arquivo de conversas mexido à mão não derruba a lista', 
   fs.writeFileSync(arq, 'null');
   assert.deepEqual(criarHistorico(arq).listar(), []);
 });
+
+test('notas: conteúdo que não é texto vira texto em vez de erro do servidor', async () => {
+  const r = await pedir('POST', '/api/notas', { corpo: { titulo: 'Número', conteudo: 42 } });
+  assert.equal(r.status, 200);
+  assert.equal(vault.readNote(r.json.id), '42');
+  const vazio = await pedir('POST', '/api/notas', { corpo: { titulo: 'Sem conteúdo' } });
+  assert.equal(vault.readNote(vazio.json.id), '# Sem conteúdo\n\n');
+});
