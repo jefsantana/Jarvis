@@ -417,3 +417,16 @@ test('voz: texto longo é cortado no fim de uma frase, não no meio da palavra',
   assert.ok(cortarParaVoz(semPonto, 3000).endsWith('palavra'));
   assert.equal(cortarParaVoz('Curto.', 3000), 'Curto.');
 });
+
+test('conversas: título automático longo é cortado no fim de uma palavra, com reticências', async () => {
+  const { tituloCurto } = await import('../lib/historico.js');
+  const pergunta = 'Quais são as melhores praias para visitar em janeiro com crianças pequenas e um cachorro grande';
+  const t = tituloCurto(pergunta);
+  assert.ok(t.length <= 80, t);
+  assert.ok(t.endsWith('…'));
+  assert.ok(pergunta.startsWith(t.slice(0, -1)), 'o começo é igual à pergunta');
+  assert.ok(/[a-zà-ú]…$/i.test(t) && !/\s…$/.test(t));
+  assert.equal(tituloCurto('Pergunta curta'), 'Pergunta curta');
+  const h = criarHistorico(path.join(tmp, 'titulos.json'));
+  assert.equal(h.acrescentar(null, [{ quem: 'eu', texto: pergunta }, { quem: 'jarvis', texto: 'ok' }]).titulo, t);
+});
