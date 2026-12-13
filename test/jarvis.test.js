@@ -174,3 +174,11 @@ test('.env: aceita aspas, export e comentário no fim da linha', () => {
   for (const k of nomes) delete process.env[k];
   fs.rmSync(path.dirname(arq), { recursive: true, force: true });
 });
+
+test('skills: entende o cabeçalho com aspas, como o Obsidian grava', () => {
+  vault.writeNote('skills/Jantar', '---\nnome: "Planejar o jantar"\nquando: \'quando eu perguntar o que comer\'\nativa: "false"\n---\n# Jantar\n\nSugira um prato.\n');
+  const s = vault.listSkills().find((x) => x.id === 'skills/Jantar');
+  assert.equal(s.nome, 'Planejar o jantar');
+  assert.equal(s.quando, 'quando eu perguntar o que comer');
+  assert.equal(s.ativa, false);
+});
