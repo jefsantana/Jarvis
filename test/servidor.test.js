@@ -290,3 +290,14 @@ test('PIN: o cookie guarda uma assinatura, não o PIN, e o cookie antigo ainda v
   assert.equal(textosIguais('abc', 'abd'), false);
   assert.equal(textosIguais('abc', 'abcd'), false);
 });
+
+test('proteção: o limite joga fora as contas vencidas quando há muitos aparelhos', () => {
+  const usar = criarLimite({ max: 3, janelaMs: 1000 });
+  for (let i = 0; i < 5001; i++) usar(`a:${i}`, 0);
+  assert.equal(usar.tamanho(), 5001);
+  usar('novo', 1000); // a janela venceu: a faxina leva as 5001 contas antigas
+  assert.equal(usar.tamanho(), 1);
+  for (let i = 0; i < 5001; i++) usar(`b:${i}`, 1500);
+  assert.equal(usar.tamanho(), 5002, 'antes de uma janela inteira, nada vencido é apagado');
+  assert.equal(usar('b:1', 1600).ok, true, 'quem está dentro do limite continua passando');
+});
