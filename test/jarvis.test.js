@@ -113,3 +113,15 @@ test('writeJSON grava inteiro e não deixa arquivo temporário para trás', () =
   assert.deepEqual(fs.readdirSync(path.dirname(arq)), ['config.json']);
   fs.rmSync(pasta, { recursive: true, force: true });
 });
+
+test('lembretes: uma lista com fim de linha do Windows continua assim depois de mexer', () => {
+  vault.writeNote('Lembretes', '# Lembretes\r\n\r\n- [ ] 2026-12-20 10:00 | levar o carro | repetir: mensal\r\n');
+  const [item] = vault.listItems('lembretes');
+  vault.toggleItem('lembretes', item.id, true);
+  vault.addItem('lembretes', { texto: 'comprar pão', data: '2026-12-21', hora: '08:00' });
+  const txt = vault.readNote('Lembretes');
+  assert.equal(txt.split('\r\n').length, txt.split('\n').length, 'todas as quebras são \\r\\n');
+  assert.equal(vault.listItems('lembretes').length, 3);
+  vault.deleteItem('lembretes', vault.listItems('lembretes')[2].id);
+  assert.ok(!/[^\r]\n/.test(vault.readNote('Lembretes')));
+});
