@@ -1,0 +1,5 @@
+# Guarda o texto com fim de linha LF no Git, mesmo vindo do Windows.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
