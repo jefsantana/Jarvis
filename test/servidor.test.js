@@ -351,3 +351,11 @@ test('proteção: JSON com BOM no começo (PowerShell no Windows) é aceito', as
   assert.equal(vault.readNote(r.json.id), '# Com BOM\n\nveio do PowerShell');
   assert.equal((await pedir('POST', '/api/notas', { corpo: '﻿{quebrado' })).status, 400, 'JSON quebrado continua sendo 400');
 });
+
+test('pesquisa: título longo cortado não termina em espaço nem em ponto', async () => {
+  const consulta = 'a'.repeat(78) + '. depois do corte';
+  const r = await pedir('POST', '/api/pesquisa/salvar', { corpo: { consulta, partes: [{ texto: 'Resumo.', fontes: [] }], fontes: [] } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.id, 'Pesquisas/' + 'a'.repeat(78));
+  assert.ok(vault.readNote(r.json.id));
+});

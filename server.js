@@ -201,7 +201,8 @@ rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
   const partes = (Array.isArray(corpo.partes) ? corpo.partes : []).slice(0, 60).map((x) => ({ texto: String(x?.texto || '').slice(0, 4000), fontes: (Array.isArray(x?.fontes) ? x.fontes : []).filter(Number.isInteger) }));
   const fontes = (Array.isArray(corpo.fontes) ? corpo.fontes : []).slice(0, 12).map((f) => ({ titulo: String(f?.titulo || '').slice(0, 200), url: String(f?.url || '').slice(0, 2000) }));
   const buscas = (Array.isArray(corpo.buscas) ? corpo.buscas : []).slice(0, 5).map((b) => String(b).slice(0, 200));
-  const titulo = vault.nomeLimpo(consulta).slice(0, 80);
+  // corta antes de limpar, para o título não terminar em espaço ou ponto (o Windows apaga o ponto do fim)
+  const titulo = vault.nomeLimpo(consulta.slice(0, 80));
   let id = 'Pesquisas/' + titulo, i = 2;
   while (vault.noteExists(id)) id = `Pesquisas/${titulo} ${i++}`;
   vault.writeNote(id, notaDaPesquisa({ consulta, partes, fontes, buscas }, `${ymd()} ${hm()}`));
