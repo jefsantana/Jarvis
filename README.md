@@ -218,6 +218,8 @@ jarvis/
 - Chaves ficam só no `.env`, que também está no `.gitignore`.
 - O Google é acessado só para leitura. A cada pergunta, a IA recebe a nota Perfil, as skills ativas, os lembretes e contas próximos e as notas parecidas com a pergunta, e não a pasta inteira.
 
+Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
+
 ## Testes
 
 ```bash
