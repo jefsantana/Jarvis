@@ -331,3 +331,23 @@ test('busca: repetir a palavra não muda a nota encontrada nem a pontuação', (
   // um texto enorme colado na busca continua funcionando
   assert.ok(vault.search('laranjeiras ' + 'palavra'.repeat(3) + ' outra'.repeat(5000), 5).some((n) => n.id === 'Busca/Pomar'));
 });
+
+test('datas: "daqui a um mês", "mês que vem" e "dia 20 do mês que vem"', () => {
+  const agora = new Date(2026, 11, 13, 10, 0); // 13/12/2026
+  let r = entenderQuando('renovar o seguro daqui a um mês', agora);
+  assert.equal(r.data, '2027-01-13');
+  assert.equal(r.resto, 'renovar o seguro');
+  assert.equal(entenderQuando('revisão do carro em 3 meses', agora).data, '2027-03-13');
+  r = entenderQuando('pagar o IPVA mês que vem às 8h', agora);
+  assert.equal(r.data, '2027-01-13');
+  assert.equal(r.hora, '08:00');
+  assert.equal(r.resto, 'pagar o IPVA');
+  assert.equal(entenderQuando('viagem no próximo mês', agora).resto, 'viagem');
+  // 31 de janeiro mais um mês: último dia de fevereiro
+  assert.equal(entenderQuando('fechar o caixa mês que vem', new Date(2027, 0, 31, 10, 0)).data, '2027-02-28');
+  // "dia 20" sozinho ainda é este mês; "do mês que vem" pula para o seguinte
+  assert.equal(entenderQuando('dentista dia 20', agora).data, '2026-12-20');
+  r = entenderQuando('dentista dia 20 do mês que vem', agora);
+  assert.equal(r.data, '2027-01-20');
+  assert.equal(r.resto, 'dentista');
+});
