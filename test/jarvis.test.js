@@ -435,3 +435,13 @@ test('voz: a voz do navegador usa as mesmas regras da voz do servidor', () => {
   };
   assert.equal(corpo('public/app.js', 'textoParaVoz'), corpo('lib/util.js', 'semMarkdown'), 'mudou uma, mude a outra também');
 });
+
+test('busca: o trecho mostrado não traz o cabeçalho YAML da nota', () => {
+  vault.writeNote('Busca/Jardim', '---\ntags: [jardinagem]\naliases: [Quintal]\n---\n# Jardim\n\nPodar as roseiras em agosto.');
+  const achada = vault.search('roseiras', 5).find((n) => n.id === 'Busca/Jardim');
+  assert.ok(achada);
+  assert.ok(!achada.trecho.includes('tags:'), achada.trecho);
+  assert.match(achada.trecho, /Podar as roseiras/);
+  // o cabeçalho ainda ajuda a achar a nota
+  assert.ok(vault.search('quintal', 5).some((n) => n.id === 'Busca/Jardim'));
+});
