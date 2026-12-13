@@ -125,3 +125,13 @@ test('lembretes: uma lista com fim de linha do Windows continua assim depois de 
   vault.deleteItem('lembretes', vault.listItems('lembretes')[2].id);
   assert.ok(!/[^\r]\n/.test(vault.readNote('Lembretes')));
 });
+
+test('lembretes e contas: recusa data ou hora que não existem', () => {
+  assert.throws(() => vault.addItem('lembretes', { texto: 'x', data: '2026-02-30', hora: '09:00' }), /Data inválida/);
+  assert.throws(() => vault.addItem('lembretes', { texto: 'x', data: '2026-13-01', hora: '09:00' }), /Data inválida/);
+  assert.throws(() => vault.addItem('lembretes', { texto: 'x', data: '2026-12-20', hora: '25:00' }), /Hora inválida/);
+  assert.throws(() => vault.addItem('contas', { nome: 'x', data: '2026-12-20', hora: '10:61' }), /Hora inválida/);
+  assert.ok(vault.dataValida('2028-02-29'));
+  assert.ok(!vault.dataValida('2027-02-29'));
+  assert.ok(vault.horaValida('23:59') && vault.horaValida('00:00'));
+});
