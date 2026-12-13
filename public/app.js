@@ -23,6 +23,11 @@ function comoBotao(el, papel = 'button', ligado = () => el.classList.contains('o
   sync();
   new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['class'] });
 }
+/** Botões de escolha (vista do mapa, qualidade): marca o escolhido e avisa o leitor de tela com aria-pressed. */
+function marcarBotao(b, on) {
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+}
 const isMobile = () => window.matchMedia('(max-width:820px)').matches;
 const pad = (n) => String(n).padStart(2, '0');
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -344,7 +349,7 @@ function iniciarMapa() {
   redimensionar();
   if ('ResizeObserver' in window) new ResizeObserver(() => redimensionar()).observe(app);
   const c = centro(); raioMapa = espalhamento(c); esf.r = raioMapa * 2.6; alvo.copy(c); aplicarOrbita();
-  $$('.qb').forEach((b) => b.classList.toggle('on', b.dataset.q === qualidade));
+  $$('.qb').forEach((b) => marcarBotao(b, b.dataset.q === qualidade));
   iniciarLoop();
 }
 // cria (ou aumenta) os buffers quando o número de notas muda
@@ -403,7 +408,7 @@ function redimensionar() {
 window.addEventListener('resize', redimensionar);
 function mudarQualidade(q) {
   qualidade = q; guardado.set('jarvis.qualidade3d', q);
-  $$('.qb').forEach((b) => b.classList.toggle('on', b.dataset.q === q));
+  $$('.qb').forEach((b) => marcarBotao(b, b.dataset.q === q));
   redimensionar();
   if (q === '8k') toast(`8K desenha ${UF.uRes.value.x} pontos de largura. Fica muito nítido, mas pesa na placa de vídeo.`, 4500);
 }
@@ -512,7 +517,7 @@ function mudarVista(m) {
   if (m === 'orbita' && modoVista !== 'orbita') { const d = foco ? camera.position.distanceTo(pos(foco)) : Math.max(160, raioMapa * 0.6); alvo.copy(camera.position).addScaledVector(frente(), d); orbitaDaCamera(); }
   if (m !== 'orbita') vooDaCamera();
   modoVista = m; app.classList.toggle('v-voar', m === 'voar');
-  $$('.vm').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+  $$('.vm').forEach((b) => marcarBotao(b, b.dataset.v === m));
   if (m === 'voar') toast('Voar: arraste para olhar, W A S D para andar, Q e E para descer e subir, Shift acelera.', 4500);
   if (m === 'passeio') comecarPasseio();
 }

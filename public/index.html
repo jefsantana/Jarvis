@@ -173,10 +173,10 @@
   </div>
   <button class="tb" id="sairFoco">Sair do modo foco · Esc</button>
 
-  <div id="view" class="panel">
-    <button class="tb vm on" data-v="orbita">Girar</button><button class="tb vm" data-v="voar">Voar</button><button class="tb vm" data-v="passeio">Passeio</button>
+  <div id="view" class="panel" role="group" aria-label="Movimento e qualidade do mapa">
+    <button class="tb vm on" data-v="orbita" aria-pressed="true">Girar</button><button class="tb vm" data-v="voar" aria-pressed="false">Voar</button><button class="tb vm" data-v="passeio" aria-pressed="false">Passeio</button>
     <span class="sep"></span>
-    <button class="tb qb" data-q="normal">Normal</button><button class="tb qb" data-q="alta">Alta</button><button class="tb qb" data-q="4k">4K</button><button class="tb qb" data-q="8k">8K</button>
+    <button class="tb qb" data-q="normal" aria-pressed="false">Normal</button><button class="tb qb" data-q="alta" aria-pressed="false">Alta</button><button class="tb qb" data-q="4k" aria-pressed="false">4K</button><button class="tb qb" data-q="8k" aria-pressed="false">8K</button>
     <span id="qInfo">carregando…</span>
   </div>
   <div id="flyPad"><button id="pF">▲<small>FRENTE</small></button><button id="pT">▼<small>TRÁS</small></button></div>
