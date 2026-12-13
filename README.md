@@ -126,6 +126,7 @@ Tudo fica no `.env`, que nunca vai para o Git.
 | `GEMINI_PESQUISA_MODEL` | Opcional. Modelo do Gemini usado na pesquisa na web; vazio usa o mesmo de Configurações. |
 | `JARVIS_DADOS` | Opcional. Pasta das configurações e do histórico de conversas (padrão `data/`). |
 | `JARVIS_LIMITE_IA` | Opcional. Quantas perguntas à IA por minuto, por aparelho (padrão 30). |
+| `JARVIS_ESPERA_IA` | Opcional. Quantos segundos esperar cada IA antes de passar para a próxima (padrão 60). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciais OAuth para ler Gmail e Agenda. |
 
 O modelo do Gemini é escolhido em Configurações. O padrão, `gemini-3.5-flash-lite`, é o de maior limite grátis.
