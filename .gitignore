@@ -5,3 +5,4 @@ data/
 memoria/
 .DS_Store
 *.log
+dist-demo/

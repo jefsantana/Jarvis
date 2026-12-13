@@ -14,6 +14,10 @@
 
 <sub>Ilustração da interface com um cérebro de exemplo.</sub>
 
+### [▶ Ver a demonstração online](https://jefsantana.github.io/Jarvis/)
+
+<sub>Roda no navegador com notas de exemplo, sem instalar nada e sem chave de IA.</sub>
+
 **Criado e desenvolvido por [@jefsantana](https://github.com/jefsantana).**
 
 </div>
@@ -46,6 +50,23 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Todos usam o mesmo fundo preto; muda só a cor de destaque do anel, das respostas e do mapa. Troque nos botões embaixo do anel ou em Ajustes > Aparência. |
 | ⌨️ **Atalhos** | Barra embaixo do chat com Falar, Web, Nova nota, Lembrete, Bom dia e Tela cheia. |
 | 🛰️ **Modos** | Painel à direita do anel: **Câmera** (só liga quando você pede, mostra uma prévia e não grava nem envia nada), **Holograma** (efeito no anel e no mapa), **Foco** (esconde os painéis e deixa só o mapa e o anel; Esc sai) e **Reflexos** (brilho extra). No celular, abra pelo atalho Modos. |
+
+## Demonstração online
+
+Em **[jefsantana.github.io/Jarvis](https://jefsantana.github.io/Jarvis/)** dá para ver o Jarvis rodando sem instalar nada: o mapa 3D e o 2D, os temas, os modos, as notas, os lembretes, as contas, as skills e o chat.
+
+- O chat responde a partir das notas de exemplo, sem IA de verdade. "Bom dia", "lembre-me de..." e "anota: ..." funcionam como no modo local.
+- A agenda e os e-mails da tela **Hoje** são de exemplo. A pesquisa na web fica desligada, e a voz usa a do próprio navegador.
+- O que você muda fica só no seu navegador. O botão **Recomeçar**, na barra de cima, volta às notas de exemplo.
+- Nenhuma chave, nenhum dado pessoal e nada da pasta `memoria/` entra na demonstração.
+
+A demonstração usa o mesmo código de `public/` e `lib/`, com um "servidor" que roda dentro do navegador (`demo/`). A cada envio para a `main`, o GitHub Actions monta e publica de novo. Para montar no seu computador:
+
+```bash
+npm install
+npm install --no-save esbuild
+npm run demo        # gera a pasta dist-demo/
+```
 
 ## Como funciona
 
@@ -171,6 +192,7 @@ jarvis/
 │   └── util.js          datas em português e utilidades
 ├── public/              interface (HTML, CSS e JavaScript puros)
 ├── modelo-memoria/      notas de exemplo copiadas na primeira vez
+├── demo/                demonstração online: servidor no navegador e notas extras de exemplo
 ├── docs/                imagens do README
 └── test/                testes (node --test)
 ```
