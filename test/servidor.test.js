@@ -388,3 +388,20 @@ test('arquivos da tela: vão comprimidos quando o navegador aceita gzip', async 
   assert.equal(sem.headers['content-encoding'], undefined, 'sem pedir gzip, vai o arquivo normal');
   assert.equal(Number(sem.headers['content-length']), original.length);
 });
+
+test('API: respostas grandes vão comprimidas quando o navegador aceita gzip', async () => {
+  const zlib = await import('node:zlib');
+  for (let i = 0; i < 40; i++) vault.writeNote(`Muitas/Nota ${i}`, `# Nota ${i}\n\nLigada a [[Nota ${i + 1}]].`);
+  const r = await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: porta, path: '/api/grafo', headers: { Host: `localhost:${porta}`, 'Accept-Encoding': 'gzip' } }, (res) => {
+      const partes = []; res.on('data', (c) => partes.push(c)); res.on('end', () => resolve({ res, buf: Buffer.concat(partes) }));
+    }).on('error', reject);
+  });
+  assert.equal(r.res.statusCode, 200);
+  assert.equal(r.res.headers['content-encoding'], 'gzip');
+  const g = JSON.parse(zlib.gunzipSync(r.buf).toString('utf8'));
+  assert.ok(g.nodes.some((n) => n.id === 'n:Muitas/Nota 39'));
+  const pequena = await pedir('GET', '/api/estado', { cabecalhos: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(pequena.status, 200);
+  assert.ok(pequena.json, 'resposta pequena continua JSON comum');
+});

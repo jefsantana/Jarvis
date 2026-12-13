@@ -37,8 +37,16 @@ function limitar(tipo, req) {
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 function enviar(res, status, obj) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(obj));
+  const corpo = Buffer.from(JSON.stringify(obj) ?? 'null');
+  const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' };
+  // respostas grandes (o mapa com muitas notas, a lista de notas) vão comprimidas quando o navegador aceita
+  if (corpo.length > 2048 && /\bgzip\b/.test(String(res.req?.headers['accept-encoding'] || ''))) {
+    const buf = zlib.gzipSync(corpo);
+    res.writeHead(status, { ...cab, 'Content-Encoding': 'gzip', 'Content-Length': buf.length });
+    return res.end(buf);
+  }
+  res.writeHead(status, { ...cab, 'Content-Length': corpo.length });
+  res.end(corpo);
 }
 function decodificar(s) {
   try { return decodeURIComponent(s); } catch { return s; }
