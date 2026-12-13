@@ -31,3 +31,9 @@ test('Google: com o acesso vencido, Agenda e Gmail ao mesmo tempo pedem um token
   assert.equal(emails.total, 0);
   assert.equal(renovacoes, 1);
 });
+
+test('Gmail: a prévia do e-mail chega sem os códigos de HTML', () => {
+  assert.equal(google.semEntidades('Oi, Jef! Tudo certo para s&#39;ábado? Leve P&amp;B &quot;novo&quot; &lt;3'), 'Oi, Jef! Tudo certo para s\'ábado? Leve P&B "novo" <3');
+  assert.equal(google.semEntidades('caf&#xe9; &nbsp;fim &naoexiste;'), 'café  fim &naoexiste;');
+  assert.equal(google.semEntidades(undefined), '');
+});
