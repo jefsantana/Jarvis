@@ -2,6 +2,7 @@ import './lib/load-env.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { ROOT, ymd, hm, dataPorExtenso, saudacao } from './lib/util.js';
 import * as vault from './lib/vault.js';
@@ -70,14 +71,47 @@ function pinOk(req, res) {
 // O mapa 3D usa o Three.js instalado pelo npm install
 const THREE_JS = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js');
 
+// Arquivos de texto vão comprimidos (gzip) quando o navegador aceita: ficam bem menores (o app.js, menos da metade).
+// A versão comprimida fica guardada na memória até o arquivo mudar.
+const COMPRIMIVEL = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest']);
+const comprimidos = new Map();
+function gzipDe(full, etag) {
+  const guardado = comprimidos.get(full);
+  if (guardado?.etag === etag) return guardado.buf;
+  const buf = zlib.gzipSync(fs.readFileSync(full), { level: 6 });
+  comprimidos.set(full, { etag, buf });
+  return buf;
+}
+
+/** Manda um arquivo com etiqueta (304 quando não mudou) e comprimido quando vale a pena. */
+function enviarArquivo(req, res, full, cache) {
+  const st = fs.statSync(full);
+  const ext = path.extname(full);
+  // "no-cache" faz o navegador perguntar se mudou; com a etiqueta, a resposta é um 304 vazio
+  // em vez do arquivo inteiro de novo (faz diferença no celular pelo Wi-Fi)
+  const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': cache, Vary: 'Accept-Encoding' });
+    return res.end();
+  }
+  const cab = { 'Content-Type': TIPOS[ext] || 'application/octet-stream', 'Cache-Control': cache, ETag: etag, Vary: 'Accept-Encoding' };
+  const gzip = COMPRIMIVEL.has(ext) && st.size > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+  if (gzip) {
+    const buf = gzipDe(full, etag);
+    res.writeHead(200, { ...cab, 'Content-Encoding': 'gzip', 'Content-Length': buf.length });
+    return res.end(req.method === 'HEAD' ? undefined : buf);
+  }
+  res.writeHead(200, { ...cab, 'Content-Length': st.size });
+  if (req.method === 'HEAD') return res.end(); // HEAD pede só os cabeçalhos
+  fs.createReadStream(full).pipe(res);
+}
+
 function estatico(req, res, url) {
   let rel;
   try { rel = decodeURIComponent(url.pathname); } catch { throw erro(400, 'Endereço inválido'); }
   if (rel === '/vendor/three.module.js') {
     if (!fs.existsSync(THREE_JS)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Rode npm install'); }
-    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Length': fs.statSync(THREE_JS).size, 'Cache-Control': 'max-age=86400' });
-    if (req.method === 'HEAD') return res.end();
-    return fs.createReadStream(THREE_JS).pipe(res);
+    return enviarArquivo(req, res, THREE_JS, 'max-age=86400');
   }
   if (rel === '/') rel = '/index.html';
   if (rel.includes('\0')) { res.writeHead(400); return res.end(); }
@@ -86,17 +120,7 @@ function estatico(req, res, url) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Não encontrado');
   }
-  const st = fs.statSync(full);
-  // "no-cache" faz o navegador perguntar se mudou; com a etiqueta, a resposta é um 304 vazio
-  // em vez do arquivo inteiro de novo (faz diferença no celular pelo Wi-Fi)
-  const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
-  if (req.headers['if-none-match'] === etag) {
-    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
-    return res.end();
-  }
-  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(full)] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache', ETag: etag });
-  if (req.method === 'HEAD') return res.end(); // HEAD pede só os cabeçalhos
-  fs.createReadStream(full).pipe(res);
+  return enviarArquivo(req, res, full, 'no-cache');
 }
 
 // ---------- rotas ----------

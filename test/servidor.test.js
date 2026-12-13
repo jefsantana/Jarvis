@@ -370,3 +370,21 @@ test('arquivos da tela: com a etiqueta certa, a resposta é 304 sem o arquivo de
   const outra = await pedir('GET', '/app.js', { cabecalhos: { 'If-None-Match': 'W/"0-0"' } });
   assert.equal(outra.status, 200, 'etiqueta velha recebe o arquivo');
 });
+
+test('arquivos da tela: vão comprimidos quando o navegador aceita gzip', async () => {
+  const zlib = await import('node:zlib');
+  const r = await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: porta, path: '/app.js', headers: { Host: `localhost:${porta}`, 'Accept-Encoding': 'gzip, br' } }, (res) => {
+      const partes = []; res.on('data', (c) => partes.push(c)); res.on('end', () => resolve({ res, buf: Buffer.concat(partes) }));
+    }).on('error', reject);
+  });
+  assert.equal(r.res.statusCode, 200);
+  assert.equal(r.res.headers['content-encoding'], 'gzip');
+  assert.equal(Number(r.res.headers['content-length']), r.buf.length);
+  const original = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'app.js'));
+  assert.ok(zlib.gunzipSync(r.buf).equals(original), 'o conteúdo descomprimido é o arquivo');
+  assert.ok(r.buf.length < original.length / 2);
+  const sem = await pedir('GET', '/app.js');
+  assert.equal(sem.headers['content-encoding'], undefined, 'sem pedir gzip, vai o arquivo normal');
+  assert.equal(Number(sem.headers['content-length']), original.length);
+});
