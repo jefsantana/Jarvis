@@ -26,3 +26,20 @@ test('IA que não responde: desiste no tempo limite com uma mensagem clara', asy
   } finally { clearTimeout(segura); }
   assert.ok(Date.now() - inicio < 3000);
 });
+
+test('ferramentas: se a IA esquece um campo, recebe um erro claro e nada é gravado errado', async () => {
+  const pedidos = [];
+  const respostas = [
+    { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'criar_nota', args: { titulo: 'Sem corpo' } } }] } }] },
+    { candidates: [{ content: { role: 'model', parts: [{ text: 'Faltou o conteúdo, me diga o que escrever.' }] } }] },
+  ];
+  globalThis.fetch = async (_url, opcoes) => {
+    pedidos.push(JSON.parse(opcoes.body));
+    return new Response(JSON.stringify(respostas.shift()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const r = await cerebro.conversar('crie uma nota', [], { nome: 'Jarvis', personalidade: 'mordomo', humor: 40, diasContas: 7 });
+  assert.equal(r.texto, 'Faltou o conteúdo, me diga o que escrever.');
+  const devolvido = pedidos[1].contents.at(-1).parts[0].functionResponse.response;
+  assert.match(devolvido.erro, /conteudo/);
+  assert.deepEqual(r.acoes, []);
+});
