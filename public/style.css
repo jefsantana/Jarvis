@@ -342,3 +342,9 @@ textarea.inp{resize:vertical;line-height:1.5}
   #app:not(.sideclosed) #bottom,#app:not(.sideclosed) #tools{display:none}
   #edTexto{height:calc(100vh - 300px)}
 }
+
+/* Quem pede menos movimento no sistema: o anel, a onda e o holograma ficam parados (o mapa já respeita isso). */
+@media (prefers-reduced-motion: reduce){
+  .spin,.spin2,#wave i,#holo::after,#app.holo #ring,.st-ouvindo #core,.st-falando #core{animation:none !important}
+  *{scroll-behavior:auto !important;transition-duration:.01ms !important}
+}
