@@ -405,3 +405,15 @@ test('API: respostas grandes vão comprimidas quando o navegador aceita gzip', a
   assert.equal(pequena.status, 200);
   assert.ok(pequena.json, 'resposta pequena continua JSON comum');
 });
+
+test('voz: texto longo é cortado no fim de uma frase, não no meio da palavra', async () => {
+  const { cortarParaVoz } = await import('../lib/tts.js');
+  const frase = 'O Jarvis lê esta frase em voz alta. ';
+  const longo = frase.repeat(200);
+  const cortado = cortarParaVoz(longo, 3000);
+  assert.ok(cortado.length <= 3000);
+  assert.ok(cortado.endsWith('alta.'), cortado.slice(-20));
+  const semPonto = 'palavra '.repeat(500);
+  assert.ok(cortarParaVoz(semPonto, 3000).endsWith('palavra'));
+  assert.equal(cortarParaVoz('Curto.', 3000), 'Curto.');
+});
