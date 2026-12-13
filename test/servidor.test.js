@@ -430,3 +430,14 @@ test('conversas: título automático longo é cortado no fim de uma palavra, com
   const h = criarHistorico(path.join(tmp, 'titulos.json'));
   assert.equal(h.acrescentar(null, [{ quem: 'eu', texto: pergunta }, { quem: 'jarvis', texto: 'ok' }]).titulo, t);
 });
+
+test('conversas: renomear com um título longo corta no fim de uma palavra, como o título automático', () => {
+  const h = criarHistorico(path.join(tmp, 'renomear-longo.json'));
+  const c = h.acrescentar(null, [{ quem: 'eu', texto: 'oi' }, { quem: 'jarvis', texto: 'olá' }]);
+  const longo = 'Planejamento completo da viagem de férias de janeiro com a família inteira e os cachorros';
+  const r = h.renomear(c.id, longo);
+  assert.ok(r.titulo.length <= 80, r.titulo);
+  assert.ok(r.titulo.endsWith('…') && !/\s…$/.test(r.titulo));
+  assert.ok(longo.startsWith(r.titulo.slice(0, -1)));
+  assert.equal(h.renomear(c.id, '   ').titulo, r.titulo, 'título em branco mantém o anterior');
+});
