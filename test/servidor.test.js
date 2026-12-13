@@ -301,3 +301,22 @@ test('proteção: o limite joga fora as contas vencidas quando há muitos aparel
   assert.equal(usar.tamanho(), 5002, 'antes de uma janela inteira, nada vencido é apagado');
   assert.equal(usar('b:1', 1600).ok, true, 'quem está dentro do limite continua passando');
 });
+
+test('histórico: um arquivo de conversas mexido à mão não derruba a lista', () => {
+  const arq = path.join(tmp, 'baguncado.json');
+  fs.writeFileSync(arq, JSON.stringify({ conversas: [
+    null, 'texto solto', { titulo: 'sem id' },
+    { id: 'abcdefgh-1', titulo: 'Sem datas' },
+    { id: 'abcdefgh-2', criada: '2026-12-01T10:00:00.000Z', mensagens: 'não é lista' },
+    { id: 'abcdefgh-3', titulo: 'Inteira', criada: '2026-12-02T10:00:00.000Z', atualizada: '2026-12-02T10:00:00.000Z', mensagens: [{ quem: 'eu', texto: 'oi' }] },
+  ] }));
+  const h = criarHistorico(arq);
+  const lista = h.listar();
+  assert.deepEqual(lista.map((c) => c.id), ['abcdefgh-3', 'abcdefgh-2', 'abcdefgh-1']);
+  assert.equal(lista.find((c) => c.id === 'abcdefgh-2').total, 0);
+  assert.equal(lista.find((c) => c.id === 'abcdefgh-2').titulo, 'Conversa');
+  const c = h.acrescentar('abcdefgh-1', [{ quem: 'eu', texto: 'de novo' }]);
+  assert.equal(c.mensagens.length, 1);
+  fs.writeFileSync(arq, 'null');
+  assert.deepEqual(criarHistorico(arq).listar(), []);
+});
