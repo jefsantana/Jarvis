@@ -43,3 +43,14 @@ test('config: aviso de contas fica entre 1 e 31 dias', () => {
   assert.equal(setConfig({ diasContas: 10.6 }).diasContas, 11);
   assert.equal(setConfig({ diasContas: '14' }).diasContas, 14);
 });
+
+test('config: nome e palavra de ativação em branco voltam ao padrão; o seu nome pode ficar vazio', () => {
+  const c = setConfig({ nome: '   ', palavraAtivacao: '', voz: '', modelo: ' ', usuario: '  Jef  ' });
+  assert.equal(c.nome, 'Jarvis');
+  assert.equal(c.palavraAtivacao, 'jarvis');
+  assert.equal(c.voz, PADRAO.voz);
+  assert.equal(c.modelo, PADRAO.modelo);
+  assert.equal(c.usuario, 'Jef', 'espaços nas pontas saem');
+  assert.equal(setConfig({ usuario: '' }).usuario, '');
+  assert.equal(setConfig({ nome: 'Sexta-feira' }).nome, 'Sexta-feira');
+});
