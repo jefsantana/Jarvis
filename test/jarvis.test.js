@@ -376,3 +376,17 @@ test('notas: nomes que o Windows não aceita viram nomes que funcionam', () => {
   assert.equal(vault.nomeLimpo('...'), 'Sem título');
   assert.equal(vault.nomeLimpo('Viagem: praia'), 'Viagem praia', 'o que já era tirado continua igual');
 });
+
+test('mapa: subpasta se liga à pasta de cima, mesmo sem nota direto nela', () => {
+  vault.writeNote('Estudos/Idiomas/Inglês/Verbos', '# Verbos');
+  vault.writeNote('Estudos/Idiomas/Espanhol', '# Espanhol');
+  const g = vault.graph();
+  const ids = new Set(g.nodes.map((n) => n.id));
+  assert.ok(ids.has('p:Estudos'), 'a pasta Estudos aparece mesmo sem nota direto nela');
+  const liga = (a, b) => g.links.some(([x, y]) => x === a && y === b);
+  assert.ok(liga('n:Estudos/Idiomas/Inglês/Verbos', 'p:Estudos/Idiomas/Inglês'));
+  assert.ok(liga('p:Estudos/Idiomas/Inglês', 'p:Estudos/Idiomas'));
+  assert.ok(liga('p:Estudos/Idiomas', 'p:Estudos'));
+  assert.equal(g.links.filter(([x, y]) => x === 'p:Estudos/Idiomas' && y === 'p:Estudos').length, 1, 'uma ligação só');
+  assert.equal(g.nodes.find((n) => n.id === 'p:Estudos').nome, 'Estudos');
+});
