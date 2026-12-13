@@ -218,3 +218,14 @@ test('.env: arquivo salvo pelo Bloco de Notas com BOM no começo', () => {
   delete process.env.JT_PRIMEIRA; delete process.env.JT_SEGUNDA;
   fs.rmSync(path.dirname(arq), { recursive: true, force: true });
 });
+
+test('datas: dia, mês ou minuto que não existem não viram data nem hora', () => {
+  const agora = new Date(2026, 11, 13, 10, 0);
+  assert.equal(entenderQuando('pagar 31/02', agora), null);
+  assert.equal(entenderQuando('ligar 15/13', agora), null);
+  assert.equal(entenderQuando('reunião às 9:75', agora), null);
+  const ok = entenderQuando('dentista 29/02/2028 às 9:45', agora);
+  assert.equal(ok.data, '2028-02-29');
+  assert.equal(ok.hora, '09:45');
+  assert.equal(entenderQuando('pagar 30/11', agora).data, '2027-11-30');
+});
