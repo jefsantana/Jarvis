@@ -207,7 +207,10 @@ jarvis/
 ├── modelo-memoria/      notas de exemplo copiadas na primeira vez
 ├── demo/                demonstração online: servidor no navegador e notas extras de exemplo
 ├── docs/                imagens do README
-└── test/                testes (node --test)
+├── test/                testes (node --test)
+├── .github/             testes automáticos, publicação da demonstração e formulários de issue e PR
+├── CONTRIBUTING.md      como contribuir
+└── SECURITY.md          como avisar sobre falhas de segurança
 ```
 
 ## Privacidade
