@@ -344,3 +344,10 @@ test('erros de quem usa voltam como 400, 404 ou 409, não como erro do servidor'
   r = await pedir('POST', '/api/skills', { corpo: { nome: 'Repetida' } });
   assert.equal(r.status, 409);
 });
+
+test('proteção: JSON com BOM no começo (PowerShell no Windows) é aceito', async () => {
+  const r = await pedir('POST', '/api/notas', { corpo: '﻿' + JSON.stringify({ titulo: 'Com BOM', conteudo: '# Com BOM\n\nveio do PowerShell' }) });
+  assert.equal(r.status, 200);
+  assert.equal(vault.readNote(r.json.id), '# Com BOM\n\nveio do PowerShell');
+  assert.equal((await pedir('POST', '/api/notas', { corpo: '﻿{quebrado' })).status, 400, 'JSON quebrado continua sendo 400');
+});
