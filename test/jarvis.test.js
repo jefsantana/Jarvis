@@ -495,3 +495,18 @@ test('contagem: "1 e-mail não lido" no singular e "3 e-mails não lidos" no plu
   assert.equal(contagem(3, 'e-mail não lido', 'e-mails não lidos'), '3 e-mails não lidos');
   assert.equal(contagem(0, 'nota', 'notas'), '0 notas');
 });
+
+test('tela: contagens no singular ("1 nota", "1 ligação") e no plural', () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const def = app.match(/const qtd = (\(n, um, varios\) => .+);/);
+  assert.ok(def, 'a função qtd existe no app.js');
+  const qtd = new Function(`return ${def[1]}`)();
+  assert.equal(qtd(1, 'nota', 'notas'), '1 nota');
+  assert.equal(qtd(1, 'ligação', 'ligações'), '1 ligação');
+  assert.equal(qtd(4, 'nota', 'notas'), '4 notas');
+  assert.equal(qtd(0, 'ponto', 'pontos'), '0 pontos');
+  // as frases que mostram a quantidade de notas e ligações passam pela escolha do singular
+  assert.doesNotMatch(app, /\$\{(notas|links\.length|nodes\.length)\} (notas|ligações|pontos)\b/);
+  assert.doesNotMatch(app, /Seu cérebro tem \$\{nodes/);
+  assert.match(app, /'1 nota acesa'/);
+});
