@@ -189,3 +189,10 @@ test('notas: gravar troca o arquivo inteiro e não deixa temporário na pasta', 
   assert.equal(vault.readNote('Gravacao/Teste'), '# Dois');
   assert.deepEqual(fs.readdirSync(path.join(vault.VAULT, 'Gravacao')), ['Teste.md']);
 });
+
+test('notas: o nome é achado sem diferenciar maiúsculas e acentos', () => {
+  assert.equal(vault.normaliza('  Ação Ênfase Pão Coração  '), 'acao enfase pao coracao');
+  assert.equal(vault.normaliza('São João'), vault.normaliza('sao joao'));
+  // o mesmo texto escrito com acentos separados (como o macOS grava nomes de arquivo)
+  assert.equal(vault.normaliza('Ação'), 'acao');
+});

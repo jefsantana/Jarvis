@@ -1061,8 +1061,8 @@ function mostrarCaminho(a, b) {
 }
 function acharNoPorNome(nome) {
   if (!nome) return null;
-  const alvo = nome.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const alvo = nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return nodes.find((n) => n.nota && norm(n.nome) === alvo) || nodes.find((n) => norm(n.nome) === alvo) || null;
 }
 
@@ -1261,7 +1261,7 @@ $('#bStop').onclick = () => { pararDeFalar(); estado(null); };
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let escutaAtiva = false, rec = null, recUnico = null, esperandoComando = 0;
-const normaliza = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const normaliza = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 
 // microfone: um pedido por vez
 $('#bMic').addEventListener('click', () => {
