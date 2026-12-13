@@ -182,3 +182,10 @@ test('skills: entende o cabeçalho com aspas, como o Obsidian grava', () => {
   assert.equal(s.quando, 'quando eu perguntar o que comer');
   assert.equal(s.ativa, false);
 });
+
+test('notas: gravar troca o arquivo inteiro e não deixa temporário na pasta', () => {
+  vault.writeNote('Gravacao/Teste', '# Um');
+  vault.writeNote('Gravacao/Teste', '# Dois');
+  assert.equal(vault.readNote('Gravacao/Teste'), '# Dois');
+  assert.deepEqual(fs.readdirSync(path.join(vault.VAULT, 'Gravacao')), ['Teste.md']);
+});
