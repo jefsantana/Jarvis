@@ -351,3 +351,16 @@ test('datas: "daqui a um mês", "mês que vem" e "dia 20 do mês que vem"', () =
   assert.equal(r.data, '2027-01-20');
   assert.equal(r.resto, 'dentista');
 });
+
+test('lembretes: o cabeçalho de uma lista nova cita todas as repetições, inclusive anual', () => {
+  const antes = vault.readNote('Lembretes');
+  try {
+    vault.deleteNote('Lembretes');
+    vault.addItem('lembretes', { texto: 'Aniversário da Ana', data: '2027-03-10', hora: '08:00', repetir: 'anual' });
+    const txt = vault.readNote('Lembretes');
+    assert.match(txt, /diario, semanal, mensal ou anual/);
+    assert.equal(vault.listItems('lembretes')[0].repetir, 'anual');
+  } finally {
+    if (antes != null) vault.writeNote('Lembretes', antes); else vault.deleteNote('Lembretes');
+  }
+});
