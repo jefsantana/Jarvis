@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-teste-'));
 process.env.JARVIS_MEMORIA = tmp;
-const { entenderQuando, writeJSON, readJSON, loadEnv } = await import('../lib/util.js');
+const { entenderQuando, writeJSON, readJSON, loadEnv, semMarkdown } = await import('../lib/util.js');
 const vault = await import('../lib/vault.js');
 
 // sexta-feira, 11/12/2026, 22:30
@@ -416,4 +416,11 @@ test('mapa: [[apelido]] liga na nota que tem esse apelido no cabeçalho', () => 
   const g = vault.graph();
   assert.ok(g.links.some(([a, b]) => a === 'n:Pessoas/Festa' && b === 'n:Pessoas/Roberto'));
   assert.ok(!g.nodes.some((n) => n.tipo === 'fantasma' && n.nome === 'Beto'));
+});
+
+test('voz: a leitura em voz alta pula cabeçalho, anexos, endereços, HTML e as barras das tabelas', () => {
+  const nota = '---\ntags: [casa]\n---\n# Compras\n\n![[foto.png]] Veja [[Mercado#Lista|a lista]] e [[Feira#Sábado]].\n\n| Item | Preço |\n|---|---:|\n| Arroz | 20 |\n\nSite: https://loja.com/oferta?x=1 e <b>negrito</b>.';
+  assert.equal(semMarkdown(nota), 'Compras Veja a lista e Feira. Item, Preço. Arroz, 20. Site: e negrito.');
+  assert.equal(semMarkdown('**Olá**, tudo bem? Veja [o site](https://a.com).'), 'Olá, tudo bem? Veja o site.');
+  assert.equal(semMarkdown('- um\n- dois'), 'um dois');
 });
