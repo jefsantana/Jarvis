@@ -242,3 +242,10 @@ test('voz: sem texto devolve 400 em vez de erro do servidor', async () => {
   const r = await pedir('POST', '/api/falar', { corpo: { texto: '   ' } });
   assert.equal(r.status, 400);
 });
+
+test('proteção: endereço e cookie malformados não derrubam o servidor', async () => {
+  const r1 = await pedir('GET', '/%E0%A4%A');
+  assert.equal(r1.status, 400);
+  const r2 = await pedir('GET', '/api/estado', { cabecalhos: { Cookie: 'jpin=%E0%A4%A; outro=a=b' } });
+  assert.equal(r2.status, 200);
+});

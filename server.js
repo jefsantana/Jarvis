@@ -40,8 +40,18 @@ function enviar(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
+function decodificar(s) {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+/** Lê os cookies sem quebrar com valores malformados ou com "=" no meio. */
 function cookies(req) {
-  return Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=').map(decodeURIComponent)).filter((p) => p[0]));
+  const out = {};
+  for (const c of (req.headers.cookie || '').split(';')) {
+    const i = c.indexOf('=');
+    if (i < 1) continue;
+    out[c.slice(0, i).trim()] = decodificar(c.slice(i + 1).trim());
+  }
+  return out;
 }
 function pinOk(req) {
   if (!PIN) return true;
@@ -54,7 +64,8 @@ function pinOk(req) {
 const THREE_JS = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js');
 
 function estatico(req, res, url) {
-  let rel = decodeURIComponent(url.pathname);
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); } catch { throw erro(400, 'Endereço inválido'); }
   if (rel === '/vendor/three.module.js') {
     if (!fs.existsSync(THREE_JS)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Rode npm install'); }
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=86400' });
