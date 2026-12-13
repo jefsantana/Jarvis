@@ -289,3 +289,21 @@ test('datas: "segunda que vem" não deixa "que vem" no texto do lembrete', () =>
   assert.equal(entenderQuando('pagar a escola na sexta-feira da semana que vem', agora).resto, 'pagar a escola');
   assert.equal(entenderQuando('feira no sábado da próxima semana', agora).resto, 'feira');
 });
+
+test('datas: "daqui a 3 dias", "em duas semanas" e "semana que vem"', () => {
+  const agora = new Date(2026, 11, 13, 10, 0); // domingo, 13/12
+  let r = entenderQuando('ligar para o banco daqui a 3 dias às 15h', agora);
+  assert.equal(r.data, '2026-12-16');
+  assert.equal(r.hora, '15:00');
+  assert.equal(r.resto, 'ligar para o banco');
+  r = entenderQuando('revisar o contrato em duas semanas', agora);
+  assert.equal(r.data, '2026-12-27');
+  assert.equal(r.resto, 'revisar o contrato');
+  assert.equal(entenderQuando('trocar o óleo dentro de uma semana', agora).data, '2026-12-20');
+  r = entenderQuando('marcar o médico semana que vem', agora);
+  assert.equal(r.data, '2026-12-20');
+  assert.equal(r.resto, 'marcar o médico');
+  assert.equal(entenderQuando('viagem na próxima semana', agora).resto, 'viagem');
+  // o dia da semana continua valendo quando vem junto
+  assert.equal(entenderQuando('dentista na terça da semana que vem', agora).data, '2026-12-15');
+});
