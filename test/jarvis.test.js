@@ -390,3 +390,11 @@ test('mapa: subpasta se liga à pasta de cima, mesmo sem nota direto nela', () =
   assert.equal(g.links.filter(([x, y]) => x === 'p:Estudos/Idiomas' && y === 'p:Estudos').length, 1, 'uma ligação só');
   assert.equal(g.nodes.find((n) => n.id === 'p:Estudos').nome, 'Estudos');
 });
+
+test('mapa: imagens e PDFs anexados não viram notas fantasmas, e [[Nota.md]] liga na nota', () => {
+  assert.deepEqual(vault.parseLinks('![[foto da praia.png]] [[Contrato.PDF]] [[Viagem.md]] [[Versão 1.2]] [[Ideias#Lista|ideias]]'), ['Viagem', 'Versão 1.2', 'Ideias']);
+  vault.writeNote('Anexos/Diário', '# Diário\n\n![[praia.jpg]]\n\nVer [[Perfil.md]].');
+  const g = vault.graph();
+  assert.ok(!g.nodes.some((n) => n.nome === 'praia.jpg'));
+  assert.ok(g.links.some(([a, b]) => a === 'n:Anexos/Diário' && b === 'n:Perfil'));
+});
