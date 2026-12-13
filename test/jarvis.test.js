@@ -321,3 +321,13 @@ test('notas: uma pasta que não dá para ler fica de fora, e as outras notas apa
   assert.ok(ids.includes('Livre/Aberta'));
   assert.ok(!ids.includes('Trancada/Segredo'));
 });
+
+test('busca: repetir a palavra não muda a nota encontrada nem a pontuação', () => {
+  vault.writeNote('Busca/Pomar', '# Pomar\n\nAs laranjeiras do pomar dão fruta em julho.');
+  const uma = vault.search('laranjeiras', 5).find((n) => n.id === 'Busca/Pomar');
+  const repetida = vault.search('laranjeiras laranjeiras laranjeiras', 5).find((n) => n.id === 'Busca/Pomar');
+  assert.ok(uma && repetida);
+  assert.equal(repetida.score, uma.score);
+  // um texto enorme colado na busca continua funcionando
+  assert.ok(vault.search('laranjeiras ' + 'palavra'.repeat(3) + ' outra'.repeat(5000), 5).some((n) => n.id === 'Busca/Pomar'));
+});
