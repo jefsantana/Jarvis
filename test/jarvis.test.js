@@ -424,3 +424,14 @@ test('voz: a leitura em voz alta pula cabeçalho, anexos, endereços, HTML e as 
   assert.equal(semMarkdown('**Olá**, tudo bem? Veja [o site](https://a.com).'), 'Olá, tudo bem? Veja o site.');
   assert.equal(semMarkdown('- um\n- dois'), 'um dois');
 });
+
+test('voz: a voz do navegador usa as mesmas regras da voz do servidor', () => {
+  const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+  const corpo = (arquivo, nome) => {
+    const txt = fs.readFileSync(path.join(raiz, arquivo), 'utf8');
+    const i = txt.indexOf(`function ${nome}(s) {`);
+    assert.ok(i >= 0, `${nome} não achada em ${arquivo}`);
+    return txt.slice(txt.indexOf('{', i), txt.indexOf('\n}', i));
+  };
+  assert.equal(corpo('public/app.js', 'textoParaVoz'), corpo('lib/util.js', 'semMarkdown'), 'mudou uma, mude a outra também');
+});

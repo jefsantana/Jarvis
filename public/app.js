@@ -1249,10 +1249,30 @@ async function falar(texto) {
   }
   audioAtual = null; falando = false; estado(null);
 }
+// As mesmas regras de semMarkdown (lib/util.js): a voz do navegador também não lê marcação, endereços nem tabelas
+function textoParaVoz(s) {
+  return String(s)
+    .replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, ' ')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[\[[^\]]*\]\]/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/<\/?[a-z][^>\n]*>/gi, ' ')
+    .replace(/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/gm, ' ')
+    .replace(/\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (_, a, __, b) => b || a.replace(/#.*$/, ''))
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/[^\s)]+/g, ' ')
+    .replace(/^[ \t]*\|/gm, '').replace(/[ \t]*\|[ \t]*$/gm, '.')
+    .replace(/\s*\|\s*/g, ', ')
+    .replace(/[*_`#>]+/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .trim();
+}
 function falarNoNavegador(texto) {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) return resolve();
-    const u = new SpeechSynthesisUtterance(texto.replace(/[*_#`]/g, ''));
+    const u = new SpeechSynthesisUtterance(textoParaVoz(texto));
     u.lang = 'pt-BR';
     const v = speechSynthesis.getVoices().find((x) => x.lang.replace('_', '-').startsWith('pt-BR'));
     if (v) u.voice = v;
