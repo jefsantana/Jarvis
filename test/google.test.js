@@ -37,3 +37,20 @@ test('Gmail: a prévia do e-mail chega sem os códigos de HTML', () => {
   assert.equal(google.semEntidades('caf&#xe9; &nbsp;fim &naoexiste;'), 'café  fim &naoexiste;');
   assert.equal(google.semEntidades(undefined), '');
 });
+
+test('agenda: compromissos de agendas com fusos diferentes ficam na ordem da hora de verdade', async () => {
+  const { ordenarEventos } = await import('../lib/google.js');
+  const lista = [
+    { titulo: 'Reunião (São Paulo)', inicio: '2026-12-14T09:00:00-03:00', diaInteiro: false },
+    { titulo: 'Chamada (UTC)', inicio: '2026-12-14T11:30:00Z', diaInteiro: false },
+    { titulo: 'Café (UTC)', inicio: '2026-12-14T11:00:00Z', diaInteiro: false },
+    { titulo: 'Sem hora', inicio: undefined, diaInteiro: false },
+  ];
+  assert.deepEqual(ordenarEventos(lista).map((e) => e.titulo), ['Café (UTC)', 'Chamada (UTC)', 'Reunião (São Paulo)', 'Sem hora']);
+  const comDiaInteiro = [
+    { titulo: 'Amanhã cedo', inicio: new Date(2026, 11, 15, 7, 0).toISOString(), diaInteiro: false },
+    { titulo: 'Feriado amanhã', inicio: '2026-12-15', diaInteiro: true },
+    { titulo: 'Meia-noite', inicio: new Date(2026, 11, 15, 0, 0).toISOString(), diaInteiro: false },
+  ];
+  assert.deepEqual(ordenarEventos(comDiaInteiro).map((e) => e.titulo), ['Feriado amanhã', 'Meia-noite', 'Amanhã cedo']);
+});
