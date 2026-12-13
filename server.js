@@ -2,7 +2,6 @@ import './lib/load-env.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { ROOT, ymd, hm, dataPorExtenso, saudacao } from './lib/util.js';
 import * as vault from './lib/vault.js';
@@ -12,7 +11,7 @@ import { getConfig, setConfig, PERSONALIDADES } from './lib/config.js';
 import { falar, listarVozes } from './lib/tts.js';
 import { criarHistorico } from './lib/historico.js';
 import { notaDaPesquisa } from './lib/fontes.js';
-import { aplicarCabecalhos, hostPermitido, origemPermitida, lerCorpo, criarLimite, erro } from './lib/seguranca.js';
+import { aplicarCabecalhos, hostPermitido, origemPermitida, lerCorpo, criarLimite, erro, textosIguais, tokenDoPin, conferirCookiePin } from './lib/seguranca.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -53,11 +52,13 @@ function cookies(req) {
   }
   return out;
 }
-function pinOk(req) {
+const COOKIE_PIN = (valor) => `jpin=${valor}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`;
+/** Confere o PIN pelo cookie (ou pelo cabeçalho x-jarvis-pin). Troca o cookie antigo, que guardava o PIN, pelo novo. */
+function pinOk(req, res) {
   if (!PIN) return true;
-  const dado = Buffer.from(String(cookies(req).jpin || req.headers['x-jarvis-pin'] || ''));
-  const certo = Buffer.from(PIN);
-  return dado.length === certo.length && crypto.timingSafeEqual(dado, certo);
+  const cookie = conferirCookiePin(cookies(req).jpin, PIN);
+  if (cookie === 'antigo') res.setHeader('Set-Cookie', COOKIE_PIN(tokenDoPin(PIN)));
+  return !!cookie || textosIguais(req.headers['x-jarvis-pin'] || '', PIN);
 }
 
 // O mapa 3D usa o Three.js instalado pelo npm install
@@ -210,12 +211,11 @@ async function tratarApi(req, res, url) {
   if (url.pathname === '/api/pin' && req.method === 'POST') {
     limitar('pin', req);
     const corpo = await lerCorpo(req, 4096);
-    const dado = Buffer.from(String(corpo.pin || '')), certo = Buffer.from(PIN);
-    const ok = !PIN || (dado.length === certo.length && crypto.timingSafeEqual(dado, certo));
-    if (ok && PIN) res.setHeader('Set-Cookie', `jpin=${encodeURIComponent(PIN)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`);
+    const ok = !PIN || textosIguais(corpo.pin || '', PIN);
+    if (ok && PIN) res.setHeader('Set-Cookie', COOKIE_PIN(tokenDoPin(PIN)));
     return enviar(res, ok ? 200 : 401, { ok });
   }
-  if (!pinOk(req)) return enviar(res, 401, { erro: 'PIN necessário', pin: true });
+  if (!pinOk(req, res)) return enviar(res, 401, { erro: 'PIN necessário', pin: true });
 
   if (url.pathname === '/api/falar' && req.method === 'POST') {
     limitar('voz', req);
