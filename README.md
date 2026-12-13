@@ -41,7 +41,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 🔎 **Perguntar sobre esta nota** | Botão no inspetor do mapa e no editor da nota. Abre uma conversa focada só naquela nota: o Jarvis responde com base nela e avisa quando a nota não fala do assunto. |
 | 🛡️ **Proteção do servidor** | Só ouve em `localhost` por padrão, recusa páginas de outros sites, limita o tamanho dos pedidos e quantas perguntas à IA cabem por minuto, barra caminhos de nota para fora da pasta de memória e manda cabeçalhos de segurança (CSP e outros). |
 | 🗣️ **Conversa por voz** | Microfone do navegador, resposta falada com vozes neurais grátis da Microsoft e modo mãos livres com palavra de ativação ("Jarvis, o que tenho amanhã?"). |
-| 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. |
+| 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. O mapa entende `[[links]]`, apelidos (`aliases`), tags no texto e no cabeçalho, e não mostra imagens e PDFs anexados como notas. |
 | ⏰ **Lembretes e contas** | Entende datas faladas em português ("amanhã às 10", "dia 15", "segunda que vem às 9 e meia", "às duas da tarde", "daqui a meia hora", "em duas semanas"), avisa na hora e cria sozinho a conta do mês seguinte quando você paga a atual. |
 | ⚡ **Skills** | Receitas em `.md` que ensinam o Jarvis a fazer algo, como o resumo de "bom dia". Liga e desliga com um toque. |
 | 🤖 **IA com a sua chave** | Coloque a sua própria chave de API no arquivo `.env` para usar a IA que preferir. |
