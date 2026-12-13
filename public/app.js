@@ -1135,13 +1135,13 @@ function estado(st, txt) {
 $$('.mode[data-m]').forEach((m) => m.addEventListener('click', () => {
   $$('.mode[data-m]').forEach((x) => x.classList.remove('on')); m.classList.add('on');
   app.classList.remove('m-anel', 'm-onda', 'm-nucleo'); app.classList.add('m-' + m.dataset.m);
-  localStorage.setItem('jarvis.modo', m.dataset.m);
+  guardado.set('jarvis.modo', m.dataset.m);
 }));
 $$('.temas .mode').forEach((m) => m.addEventListener('click', () => {
   aplicarTema(m.dataset.tema);
   salvarConfig({ tema: m.dataset.tema }).catch(() => {});
 }));
-const modoSalvo = localStorage.getItem('jarvis.modo');
+const modoSalvo = guardado.get('jarvis.modo');
 if (modoSalvo) $(`.mode[data-m="${modoSalvo}"]`)?.click();
 function marcarTg(chave, on) { const g = $(`.tg[data-t="${chave}"]`); if (g) { g.classList.toggle('on', on); g.querySelector('em').textContent = on ? 'on' : 'off'; } }
 const CHAVES_MODOS = ['camera', 'holo', 'focoTela', 'reflexos'];
@@ -1796,11 +1796,18 @@ function atualizarBotaoAvisos() {
   b.textContent = Notification.permission === 'granted' ? 'Avisos ativos' : 'Ativar avisos';
 }
 let ultimaChecagem = Date.now() - 15 * 60000;
+// lembretes já avisados: no navegador (para não repetir depois de recarregar) e na memória,
+// para o aviso funcionar mesmo com o armazenamento do navegador bloqueado ou com dado estragado
+let avisadosMem = [];
+function lerAvisados() {
+  try { const v = JSON.parse(guardado.get('jarvis.avisados') || '[]'); if (Array.isArray(v)) return [...new Set([...v, ...avisadosMem])]; } catch { /* dado estragado */ }
+  return [...avisadosMem];
+}
 async function checarLembretes() {
   try {
     const itens = await api('/lembretes');
     const agora = Date.now();
-    const avisados = JSON.parse(localStorage.getItem('jarvis.avisados') || '[]');
+    const avisados = lerAvisados();
     for (const x of itens) {
       if (x.feito || !x.hora) continue;
       const [y, m, d] = x.data.split('-').map(Number), [hh, mm] = x.hora.split(':').map(Number);
@@ -1814,7 +1821,8 @@ async function checarLembretes() {
         if (CFG.avisos && !ocupado) falar(`${CFG.personalidade === 'mordomo' ? 'Senhor, ' : ''}${texto}`);
       }
     }
-    localStorage.setItem('jarvis.avisados', JSON.stringify(avisados.slice(-200)));
+    avisadosMem = avisados.slice(-200);
+    guardado.set('jarvis.avisados', JSON.stringify(avisadosMem));
     ultimaChecagem = agora;
   } catch { /* tenta de novo no próximo ciclo */ }
 }
