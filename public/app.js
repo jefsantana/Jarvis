@@ -84,7 +84,11 @@ function abrirView(v, forcarAberto) {
   else if (mesma && !forcarAberto) { app.classList.add('sideclosed'); }
   else app.classList.remove('sideclosed');
   viewAtual = v;
-  $$('#rail button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  $$('#rail button').forEach((b) => {
+    const on = b.dataset.view === v;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   $$('.view').forEach((s) => s.classList.toggle('on', s.dataset.view === v));
   app.classList.toggle('sidewide', v === 'notas' && !$('#editor').hidden);
   if (v === 'hoje') carregarHoje();
