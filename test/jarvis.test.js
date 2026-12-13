@@ -445,3 +445,27 @@ test('busca: o trecho mostrado não traz o cabeçalho YAML da nota', () => {
   // o cabeçalho ainda ajuda a achar a nota
   assert.ok(vault.search('quintal', 5).some((n) => n.id === 'Busca/Jardim'));
 });
+
+test('lembretes: um lembrete diário esquecido por dias volta para hoje, e não para o passado', () => {
+  const antes = vault.readNote('Lembretes'), contasAntes = vault.readNote('Contas');
+  try {
+    vault.deleteNote('Lembretes');
+    const agora = new Date(2026, 11, 13, 10, 0);
+    const it = vault.addItem('lembretes', { texto: 'Tomar água', data: '2026-12-06', hora: '08:00', repetir: 'diario' });
+    vault.toggleItem('lembretes', it.id, true, agora);
+    const abertos = vault.listItems('lembretes').filter((x) => !x.feito);
+    assert.deepEqual(abertos.map((x) => x.data), ['2026-12-13']);
+    // semanal: a próxima terça ainda não passou
+    const sem = vault.addItem('lembretes', { texto: 'Lixo reciclável', data: '2026-11-17', hora: '19:00', repetir: 'semanal' });
+    vault.toggleItem('lembretes', sem.id, true, agora);
+    assert.ok(vault.listItems('lembretes').some((x) => !x.feito && x.texto === 'Lixo reciclável' && x.data === '2026-12-15'));
+    // contas continuam andando um mês por vez
+    vault.deleteNote('Contas');
+    const c = vault.addItem('contas', { nome: 'Internet', data: '2026-09-10', repetir: 'mensal' });
+    vault.toggleItem('contas', c.id, true, agora);
+    assert.ok(vault.listItems('contas').some((x) => !x.feito && x.data === '2026-10-10'));
+  } finally {
+    if (antes != null) vault.writeNote('Lembretes', antes); else vault.deleteNote('Lembretes');
+    if (contasAntes != null) vault.writeNote('Contas', contasAntes); else vault.deleteNote('Contas');
+  }
+});
