@@ -58,7 +58,13 @@ function pinOk(req, res) {
   if (!PIN) return true;
   const cookie = conferirCookiePin(cookies(req).jpin, PIN);
   if (cookie === 'antigo') res.setHeader('Set-Cookie', COOKIE_PIN(tokenDoPin(PIN)));
-  return !!cookie || textosIguais(req.headers['x-jarvis-pin'] || '', PIN);
+  if (cookie) return true;
+  const doCabecalho = req.headers['x-jarvis-pin'];
+  if (!doCabecalho) return false;
+  if (textosIguais(doCabecalho, PIN)) return true;
+  // PIN errado pelo cabeçalho conta no limite de tentativas, como em /api/pin
+  limitar('pin', req);
+  return false;
 }
 
 // O mapa 3D usa o Three.js instalado pelo npm install
