@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-teste-'));
 process.env.JARVIS_MEMORIA = tmp;
-const { entenderQuando, writeJSON, readJSON } = await import('../lib/util.js');
+const { entenderQuando, writeJSON, readJSON, loadEnv } = await import('../lib/util.js');
 const vault = await import('../lib/vault.js');
 
 // sexta-feira, 11/12/2026, 22:30
@@ -151,4 +151,26 @@ test('entende "meio-dia" e "meia-noite"', () => {
   assert.deepEqual([r2.data, r2.hora, r2.resto], ['2026-12-12', '00:00', 'tirar a roupa da máquina']);
   const r3 = entenderQuando('remédio meio dia', new Date(2026, 11, 11, 8, 0));
   assert.deepEqual([r3.data, r3.hora], ['2026-12-11', '12:00']);
+});
+
+test('.env: aceita aspas, export e comentário no fim da linha', () => {
+  const arq = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-env-')), '.env');
+  fs.writeFileSync(arq, [
+    '# comentário',
+    'JT_PORTA=3001 # porta do Jarvis',
+    'export JT_HOST=0.0.0.0',
+    'JT_ASPAS="tem # dentro"',
+    'JT_COLADO=abc#def',
+    'JT_VAZIO=',
+  ].join('\r\n'));
+  const nomes = ['JT_PORTA', 'JT_HOST', 'JT_ASPAS', 'JT_COLADO', 'JT_VAZIO'];
+  for (const k of nomes) delete process.env[k];
+  loadEnv(arq);
+  assert.equal(process.env.JT_PORTA, '3001');
+  assert.equal(process.env.JT_HOST, '0.0.0.0');
+  assert.equal(process.env.JT_ASPAS, 'tem # dentro');
+  assert.equal(process.env.JT_COLADO, 'abc#def');
+  assert.equal(process.env.JT_VAZIO, '');
+  for (const k of nomes) delete process.env[k];
+  fs.rmSync(path.dirname(arq), { recursive: true, force: true });
 });
