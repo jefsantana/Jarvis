@@ -307,3 +307,17 @@ test('datas: "daqui a 3 dias", "em duas semanas" e "semana que vem"', () => {
   // o dia da semana continua valendo quando vem junto
   assert.equal(entenderQuando('dentista na terça da semana que vem', agora).data, '2026-12-15');
 });
+
+test('notas: uma pasta que não dá para ler fica de fora, e as outras notas aparecem', (t) => {
+  vault.writeNote('Trancada/Segredo', '# Segredo');
+  vault.writeNote('Livre/Aberta', '# Aberta');
+  const trancada = path.join(vault.VAULT, 'Trancada');
+  const original = fs.readdirSync;
+  t.mock.method(fs, 'readdirSync', function (dir, ...resto) {
+    if (path.resolve(String(dir)) === trancada) throw Object.assign(new Error('sem permissão'), { code: 'EACCES' });
+    return original.call(this, dir, ...resto);
+  });
+  const ids = vault.listNotes().map((n) => n.id);
+  assert.ok(ids.includes('Livre/Aberta'));
+  assert.ok(!ids.includes('Trancada/Segredo'));
+});
