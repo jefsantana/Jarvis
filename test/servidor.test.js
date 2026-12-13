@@ -266,3 +266,11 @@ test('proteção: corpo JSON que não é objeto devolve 400 em vez de erro do se
   const ok = await pedir('POST', '/api/notas', { corpo: { titulo: 'Corpo certo' } });
   assert.equal(ok.status, 200);
 });
+
+test('voz: nome de voz estranho e números fora do limite são corrigidos', async () => {
+  const { opcoesDeVoz } = await import('../lib/tts.js');
+  assert.deepEqual(opcoesDeVoz({ voz: 'pt-BR-FranciscaNeural', velocidade: 10, tom: -5 }), { voz: 'pt-BR-FranciscaNeural', velocidade: 10, tom: -5 });
+  assert.deepEqual(opcoesDeVoz({ voz: '"><speak>', velocidade: 999, tom: -999 }), { voz: 'pt-BR-AntonioNeural', velocidade: 100, tom: -50 });
+  assert.deepEqual(opcoesDeVoz({ velocidade: 'rápido' }), { voz: 'pt-BR-AntonioNeural', velocidade: 0, tom: 0 });
+  assert.equal(opcoesDeVoz({ voz: 'en-US-AndrewMultilingualNeural' }).voz, 'en-US-AndrewMultilingualNeural');
+});
