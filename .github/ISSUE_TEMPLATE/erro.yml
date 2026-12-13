@@ -1,0 +1,49 @@
+name: Algo não funcionou
+description: Conte um erro do Jarvis para ele ser corrigido.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por avisar! Não cole chaves de API, PIN, tokens do Google nem trechos das suas notas aqui.
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu
+      description: O que você fez e o que apareceu na tela (mensagem de erro, se houver).
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como repetir
+      placeholder: |
+        1. Abri o Jarvis
+        2. Perguntei "..."
+        3. ...
+  - type: input
+    id: node
+    attributes:
+      label: Versão do Node.js
+      description: Resultado de `node -v`.
+      placeholder: v20.11.0
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde
+      options:
+        - No computador (localhost)
+        - No celular, pela rede de casa
+        - Na demonstração online
+  - type: textarea
+    id: terminal
+    attributes:
+      label: Mensagens do terminal
+      description: Opcional. Confira se não há chaves ou dados pessoais antes de colar.
+      render: text

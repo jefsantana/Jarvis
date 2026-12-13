@@ -1,0 +1,20 @@
+name: Ideia ou melhoria
+description: Sugira algo novo para o Jarvis.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que você quer resolver
+      description: Conte a situação do dia a dia em que o Jarvis poderia ajudar mais.
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Como imagina que funcione
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Como você faz hoje
+      description: Opcional.
