@@ -143,3 +143,12 @@ test('"dia 31" num mês que não tem 31 vai para o próximo mês que tem', () =>
   assert.equal(entenderQuando('revisão dia 30', fimDeJaneiro).data, '2027-03-30');
   assert.equal(entenderQuando('consulta dia 10', novembro).data, '2026-11-10');
 });
+
+test('entende "meio-dia" e "meia-noite"', () => {
+  const r1 = entenderQuando('almoço com a Ana amanhã ao meio-dia', agora);
+  assert.deepEqual([r1.data, r1.hora, r1.resto], ['2026-12-12', '12:00', 'almoço com a Ana']);
+  const r2 = entenderQuando('tirar a roupa da máquina à meia-noite', agora);
+  assert.deepEqual([r2.data, r2.hora, r2.resto], ['2026-12-12', '00:00', 'tirar a roupa da máquina']);
+  const r3 = entenderQuando('remédio meio dia', new Date(2026, 11, 11, 8, 0));
+  assert.deepEqual([r3.data, r3.hora], ['2026-12-11', '12:00']);
+});
