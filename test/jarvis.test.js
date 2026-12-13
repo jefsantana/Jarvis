@@ -407,3 +407,13 @@ test('mapa: tags do cabeçalho do Obsidian também entram', () => {
   assert.deepEqual(lista('---\ntags: [2026]\n---\n'), [], 'número sozinho não é tag, como no corpo');
   assert.deepEqual(lista('Sem cabeçalho.\ntags: [nada]'), [], 'só vale no cabeçalho do começo');
 });
+
+test('mapa: [[apelido]] liga na nota que tem esse apelido no cabeçalho', () => {
+  assert.deepEqual(vault.apelidos('---\naliases: [Mãe, "Dona Maria"]\n---\n# Maria'), ['Mãe', 'Dona Maria']);
+  assert.deepEqual(vault.apelidos('---\nalias:\n  - Beto\n---\n'), ['Beto']);
+  vault.writeNote('Pessoas/Roberto', '---\naliases:\n  - Beto\n---\n# Roberto');
+  vault.writeNote('Pessoas/Festa', '# Festa\n\nChamar o [[Beto]].');
+  const g = vault.graph();
+  assert.ok(g.links.some(([a, b]) => a === 'n:Pessoas/Festa' && b === 'n:Pessoas/Roberto'));
+  assert.ok(!g.nodes.some((n) => n.tipo === 'fantasma' && n.nome === 'Beto'));
+});
