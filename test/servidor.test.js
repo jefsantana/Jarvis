@@ -237,3 +237,8 @@ test('pesquisa: salvar como nota cria a nota em Pesquisas com as fontes', async 
   assert.equal(de2.json.id, 'Pesquisas/melhor época para plantar tomate 2');
   assert.match(notaDaPesquisa({ consulta: 'x', partes: [], fontes: [] }, 'hoje'), /\(nenhuma\)/);
 });
+
+test('voz: sem texto devolve 400 em vez de erro do servidor', async () => {
+  const r = await pedir('POST', '/api/falar', { corpo: { texto: '   ' } });
+  assert.equal(r.status, 400);
+});
