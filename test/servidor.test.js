@@ -359,3 +359,14 @@ test('pesquisa: título longo cortado não termina em espaço nem em ponto', asy
   assert.equal(r.json.id, 'Pesquisas/' + 'a'.repeat(78));
   assert.ok(vault.readNote(r.json.id));
 });
+
+test('arquivos da tela: com a etiqueta certa, a resposta é 304 sem o arquivo de novo', async () => {
+  const primeira = await pedir('GET', '/app.js');
+  assert.equal(primeira.status, 200);
+  assert.ok(primeira.headers.etag);
+  const segunda = await pedir('GET', '/app.js', { cabecalhos: { 'If-None-Match': primeira.headers.etag } });
+  assert.equal(segunda.status, 304);
+  assert.equal(segunda.txt, '');
+  const outra = await pedir('GET', '/app.js', { cabecalhos: { 'If-None-Match': 'W/"0-0"' } });
+  assert.equal(outra.status, 200, 'etiqueta velha recebe o arquivo');
+});
