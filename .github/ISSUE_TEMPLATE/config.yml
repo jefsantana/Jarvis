@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Falha de segurança
+    url: https://github.com/jefsantana/Jarvis/blob/main/SECURITY.md
+    about: Não abra uma issue pública com detalhes. Veja como avisar.
