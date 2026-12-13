@@ -1,0 +1,33 @@
+// Testes do Google com respostas de mentira (nunca chamam a internet).
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-google-'));
+process.env.JARVIS_DADOS = tmp;
+process.env.GOOGLE_CLIENT_ID = 'id-de-teste';
+process.env.GOOGLE_CLIENT_SECRET = 'segredo-de-teste';
+const google = await import('../lib/google.js');
+const fetchOriginal = globalThis.fetch;
+after(() => { globalThis.fetch = fetchOriginal; fs.rmSync(tmp, { recursive: true, force: true }); });
+
+const json = (obj) => new Response(JSON.stringify(obj), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+test('Google: com o acesso vencido, Agenda e Gmail ao mesmo tempo pedem um token novo uma vez só', async () => {
+  fs.writeFileSync(path.join(tmp, 'google-token.json'), JSON.stringify({ access_token: 'velho', refresh_token: 'r', expira: 0 }));
+  let renovacoes = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('oauth2.googleapis.com/token')) { renovacoes++; await new Promise((r) => setTimeout(r, 20)); return json({ access_token: 'novo', expires_in: 3600 }); }
+    if (u.includes('gmail')) return json({ messages: [], resultSizeEstimate: 0 });
+    if (u.includes('calendarList')) return json({ items: [{ id: 'a', summary: 'A' }, { id: 'b', summary: 'B' }, { id: 'c', summary: 'C' }] });
+    return json({ items: [{ summary: 'Reunião ' + u.split('/calendars/')[1].split('/')[0], start: { dateTime: '2026-12-14T10:00:00-03:00' }, end: { dateTime: '2026-12-14T11:00:00-03:00' } }] });
+  };
+  // a tela Hoje pede os dois juntos
+  const [eventos, emails] = await Promise.all([google.eventos(1), google.emails(5)]);
+  assert.equal(eventos.length, 3);
+  assert.equal(emails.total, 0);
+  assert.equal(renovacoes, 1);
+});
