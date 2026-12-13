@@ -63,9 +63,9 @@ function eventosDemo() {
 const emailsDemo = () => ({
   total: 3,
   itens: [
-    { de: 'Pousada Mar Azul', assunto: 'Confirmação da sua reserva de janeiro' },
-    { de: 'Escola de música', assunto: 'Material da aula de quarta' },
-    { de: 'Loja de plantas', assunto: 'Seu pedido de adubo saiu para entrega' },
+    { de: 'Pousada Mar Azul', assunto: 'Confirmação da sua reserva de janeiro', previa: 'Sua reserva de 10 a 17 de janeiro está confirmada. O check-in começa às 14h.' },
+    { de: 'Escola de música', assunto: 'Material da aula de quarta', previa: 'Segue a partitura da música nova. Traga o violão afinado.' },
+    { de: 'Loja de plantas', assunto: 'Seu pedido de adubo saiu para entrega', previa: 'O pedido chega em até dois dias úteis.' },
   ],
 });
 

@@ -1620,7 +1620,7 @@ async function carregarHoje() {
           : vazio('Nenhum compromisso hoje.')}</div>`;
     html += `<div class="card"><h5>E-mails não lidos${h.emails ? ` · ${h.emails.total}` : ''}</h5>${
       !h.google.conectado ? vazio('Conecte o Gmail em Configurações para ver os não lidos.')
-        : h.emails?.itens?.length ? h.emails.itens.map((m) => `<div class="ln"><span><b style="font-family:Inter;color:#e7f0fa;font-size:12.5px">${esc(m.de)}</b><br><small class="sub">${esc(m.assunto)}</small></span></div>`).join('')
+        : h.emails?.itens?.length ? h.emails.itens.map((m) => `<div class="ln"${m.previa ? ` title="${esc(m.previa)}"` : ''}><span><b style="font-family:Inter;color:#e7f0fa;font-size:12.5px">${esc(m.de)}</b><br><small class="sub">${esc(m.assunto)}</small></span></div>`).join('')
           : vazio('Caixa de entrada em dia.')}</div>`;
     const lem = [...h.lembretesAtrasados.map((x) => ({ ...x, late: true })), ...h.lembretesHoje];
     html += `<div class="card"><h5>Lembretes</h5>${lem.length ? lem.map((x) => `<div class="ln"><b>${x.hora || ''}</b><span>${esc(x.texto)}${x.late ? '<span class="pill late">atrasado</span>' : ''}</span></div>`).join('') : vazio('Nada para lembrar hoje.')}</div>`;
