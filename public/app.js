@@ -1466,10 +1466,10 @@ async function carregarConversas() {
   el.innerHTML = lista.map((c) => `
     <div class="conv${c.id === conversaAtual ? ' atual' : ''}${abertas.has(c.id) ? ' aberta' : ''}" data-conv="${esc(c.id)}">
       <div class="convTopo">
-        <button class="convSeta" data-acao="recolher" title="${abertas.has(c.id) ? 'Recolher' : 'Ver as mensagens'}">${abertas.has(c.id) ? '▾' : '▸'}</button>
+        <button class="convSeta" data-acao="recolher" title="${abertas.has(c.id) ? 'Recolher' : 'Ver as mensagens'}" aria-label="${abertas.has(c.id) ? 'Recolher' : 'Ver as mensagens'}" aria-expanded="${abertas.has(c.id)}">${abertas.has(c.id) ? '▾' : '▸'}</button>
         <div class="convTx" data-acao="recolher"><b>${esc(c.titulo)}</b><small>${dataHora(c.atualizada)} · ${c.total} mensage${c.total === 1 ? 'm' : 'ns'}${c.nota ? ' · sobre ' + esc(c.nota.split('/').pop()) : ''}${c.id === conversaAtual ? ' · aberta agora' : ''}</small></div>
         <button class="btn sm" data-acao="abrir">Abrir</button>
-        <button class="x" data-acao="apagar" title="Apagar esta conversa">×</button>
+        <button class="x" data-acao="apagar" title="Apagar esta conversa" aria-label="Apagar a conversa ${esc(c.titulo)}">×</button>
       </div>
       <div class="convMsgs"></div>
     </div>`).join('');
@@ -1675,10 +1675,12 @@ function itemHTML(x, tipo) {
   const rep = { diario: 'todo dia', semanal: 'toda semana', mensal: 'todo mês', anual: 'todo ano' }[x.repetir] || '';
   const titulo = tipo === 'lembretes' ? esc(x.texto) : `${esc(x.nome)}${x.valor ? ` · <b>${esc(x.valor)}</b>` : ''}`;
   const quando = tipo === 'lembretes' ? `${br(x.data)} às ${x.hora || '09:00'}` : `vence ${br(x.data)}`;
+  const acaoCk = x.feito ? 'Desmarcar' : tipo === 'contas' ? 'Marcar como paga' : 'Concluir';
+  const nomeItem = esc(tipo === 'lembretes' ? x.texto : x.nome);
   return `<div class="item ${x.feito ? 'feito' : cls}" data-id="${x.id}">
-    <button class="ck ${x.feito ? 'on' : ''}" data-acao="ok" title="${x.feito ? 'Desmarcar' : tipo === 'contas' ? 'Marcar como paga' : 'Concluir'}"></button>
+    <button class="ck ${x.feito ? 'on' : ''}" data-acao="ok" title="${acaoCk}" aria-label="${acaoCk}: ${nomeItem}" aria-pressed="${!!x.feito}"></button>
     <div class="tx">${titulo}${pill}<small>${quando}${rep ? ' · ' + rep : ''}</small></div>
-    <button class="x" data-acao="del" title="Apagar">×</button></div>`;
+    <button class="x" data-acao="del" title="Apagar" aria-label="Apagar: ${nomeItem}">×</button></div>`;
 }
 function ligarItens(el, tipo, recarregar) {
   el.onclick = async (e) => {
