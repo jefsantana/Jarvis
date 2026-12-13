@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-teste-'));
 process.env.JARVIS_MEMORIA = tmp;
-const { entenderQuando } = await import('../lib/util.js');
+const { entenderQuando, writeJSON, readJSON } = await import('../lib/util.js');
 const vault = await import('../lib/vault.js');
 
 // sexta-feira, 11/12/2026, 22:30
@@ -103,3 +103,13 @@ test('temas: cada tema do config tem cores na tela, no mapa e em Configurações
 });
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+test('writeJSON grava inteiro e não deixa arquivo temporário para trás', () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-json-'));
+  const arq = path.join(pasta, 'sub', 'config.json');
+  writeJSON(arq, { a: 1 });
+  writeJSON(arq, { a: 2, b: 'ç' });
+  assert.deepEqual(readJSON(arq, null), { a: 2, b: 'ç' });
+  assert.deepEqual(fs.readdirSync(path.dirname(arq)), ['config.json']);
+  fs.rmSync(pasta, { recursive: true, force: true });
+});
