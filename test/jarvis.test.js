@@ -364,3 +364,15 @@ test('lembretes: o cabeçalho de uma lista nova cita todas as repetições, incl
     if (antes != null) vault.writeNote('Lembretes', antes); else vault.deleteNote('Lembretes');
   }
 });
+
+test('notas: nomes que o Windows não aceita viram nomes que funcionam', () => {
+  assert.equal(vault.nomeLimpo('CON'), 'CON (nota)');
+  assert.equal(vault.nomeLimpo('nul'), 'nul (nota)');
+  assert.equal(vault.nomeLimpo('Com1.backup'), 'Com1.backup (nota)');
+  assert.equal(vault.nomeLimpo('Console'), 'Console', 'só o nome exato é reservado');
+  assert.equal(vault.nomeLimpo('.oculta'), 'oculta', 'ponto no começo esconderia a nota');
+  assert.equal(vault.nomeLimpo('Fim com ponto...'), 'Fim com ponto');
+  assert.equal(vault.nomeLimpo('Com\ttab\u0007 e sino'), 'Com tab e sino');
+  assert.equal(vault.nomeLimpo('...'), 'Sem título');
+  assert.equal(vault.nomeLimpo('Viagem: praia'), 'Viagem praia', 'o que já era tirado continua igual');
+});
