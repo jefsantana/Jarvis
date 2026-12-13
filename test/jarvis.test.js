@@ -398,3 +398,12 @@ test('mapa: imagens e PDFs anexados não viram notas fantasmas, e [[Nota.md]] li
   assert.ok(!g.nodes.some((n) => n.nome === 'praia.jpg'));
   assert.ok(g.links.some(([a, b]) => a === 'n:Anexos/Diário' && b === 'n:Perfil'));
 });
+
+test('mapa: tags do cabeçalho do Obsidian também entram', () => {
+  const lista = (txt) => vault.parseTags(txt).sort();
+  assert.deepEqual(lista('---\ntags: [Viagem, "praia"]\n---\n# Nota\n\ntexto #casa'), ['casa', 'praia', 'viagem']);
+  assert.deepEqual(lista('---\ntitulo: X\ntags:\n  - trabalho\n  - "#urgente"\nautor: eu\n---\ncorpo'), ['trabalho', 'urgente']);
+  assert.deepEqual(lista('---\ntag: estudo, idiomas/inglês\n---\n'), ['estudo', 'idiomas/inglês']);
+  assert.deepEqual(lista('---\ntags: [2026]\n---\n'), [], 'número sozinho não é tag, como no corpo');
+  assert.deepEqual(lista('Sem cabeçalho.\ntags: [nada]'), [], 'só vale no cabeçalho do começo');
+});
