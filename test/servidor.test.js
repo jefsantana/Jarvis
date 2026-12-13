@@ -16,7 +16,7 @@ process.env.JARVIS_LIMITE_IA = '1000';
 
 const vault = await import('../lib/vault.js');
 const { criarServidor } = await import('../server.js');
-const { criarLimite, origemPermitida, hostPermitido, CSP } = await import('../lib/seguranca.js');
+const { criarLimite, origemPermitida, hostPermitido, CSP, tokenDoPin, conferirCookiePin, textosIguais } = await import('../lib/seguranca.js');
 const { extrairFontes, inserirCitacoesWeb, notaDaPesquisa } = await import('../lib/fontes.js');
 const { comFontes } = await import('../lib/cerebro.js');
 const { criarHistorico } = await import('../lib/historico.js');
@@ -273,4 +273,20 @@ test('voz: nome de voz estranho e números fora do limite são corrigidos', asyn
   assert.deepEqual(opcoesDeVoz({ voz: '"><speak>', velocidade: 999, tom: -999 }), { voz: 'pt-BR-AntonioNeural', velocidade: 100, tom: -50 });
   assert.deepEqual(opcoesDeVoz({ velocidade: 'rápido' }), { voz: 'pt-BR-AntonioNeural', velocidade: 0, tom: 0 });
   assert.equal(opcoesDeVoz({ voz: 'en-US-AndrewMultilingualNeural' }).voz, 'en-US-AndrewMultilingualNeural');
+});
+
+test('PIN: o cookie guarda uma assinatura, não o PIN, e o cookie antigo ainda vale', () => {
+  const token = tokenDoPin('4321');
+  assert.match(token, /^[0-9a-f]{64}$/);
+  assert.ok(!token.includes('4321'));
+  assert.equal(tokenDoPin('4321'), token, 'a mesma assinatura depois de reiniciar');
+  assert.notEqual(tokenDoPin('1234'), token);
+  assert.equal(conferirCookiePin(token, '4321'), 'ok');
+  assert.equal(conferirCookiePin('4321', '4321'), 'antigo');
+  assert.equal(conferirCookiePin(tokenDoPin('1234'), '4321'), '');
+  assert.equal(conferirCookiePin('', '4321'), '');
+  assert.equal(conferirCookiePin(token, ''), '');
+  assert.equal(textosIguais('abc', 'abc'), true);
+  assert.equal(textosIguais('abc', 'abd'), false);
+  assert.equal(textosIguais('abc', 'abcd'), false);
 });
