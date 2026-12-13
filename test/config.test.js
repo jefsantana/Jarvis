@@ -36,3 +36,10 @@ test('config: ignora chaves desconhecidas, converte tipos e corta textos longos'
   assert.equal(c.nome.length, 200);
   assert.deepEqual(getConfig(), c, 'o que foi gravado é o que volta');
 });
+
+test('config: aviso de contas fica entre 1 e 31 dias', () => {
+  assert.equal(setConfig({ diasContas: -5 }).diasContas, 1);
+  assert.equal(setConfig({ diasContas: 9999 }).diasContas, 31);
+  assert.equal(setConfig({ diasContas: 10.6 }).diasContas, 11);
+  assert.equal(setConfig({ diasContas: '14' }).diasContas, 14);
+});
