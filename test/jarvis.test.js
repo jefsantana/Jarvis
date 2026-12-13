@@ -266,3 +266,16 @@ test('datas: "às 9 e meia" e outros minutos falados', () => {
   assert.equal(pao.hora, '09:00', 'sem "minutos", um número solto depois do "e" não vira minuto');
   assert.equal(entenderQuando('amanhã às 10:15 e meia dúzia de ovos', agora).hora, '10:15');
 });
+
+test('datas: hora por extenso depois de "às"', () => {
+  const agora = new Date(2026, 11, 13, 10, 0);
+  const r = entenderQuando('buscar as crianças amanhã às duas da tarde', agora);
+  assert.equal(r.hora, '14:00');
+  assert.equal(r.resto, 'buscar as crianças');
+  assert.equal(entenderQuando('reunião amanhã à uma da tarde', agora).hora, '13:00');
+  assert.equal(entenderQuando('treino amanhã às oito e meia', agora).hora, '08:30');
+  assert.equal(entenderQuando('jantar amanhã às nove da noite', agora).hora, '21:00');
+  const camisas = entenderQuando('lavar as duas camisas amanhã', agora);
+  assert.equal(camisas.hora, '09:00', 'sem crase não é hora');
+  assert.equal(camisas.resto, 'lavar as duas camisas');
+});
