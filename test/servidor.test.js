@@ -249,3 +249,11 @@ test('proteção: endereço e cookie malformados não derrubam o servidor', asyn
   const r2 = await pedir('GET', '/api/estado', { cabecalhos: { Cookie: 'jpin=%E0%A4%A; outro=a=b' } });
   assert.equal(r2.status, 200);
 });
+
+test('páginas: HEAD devolve só os cabeçalhos, com o tamanho certo', async () => {
+  const g = await pedir('GET', '/style.css');
+  const h = await pedir('HEAD', '/style.css');
+  assert.equal(h.status, 200);
+  assert.equal(h.txt, '');
+  assert.equal(Number(h.headers['content-length']), Buffer.byteLength(g.txt));
+});

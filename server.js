@@ -68,7 +68,8 @@ function estatico(req, res, url) {
   try { rel = decodeURIComponent(url.pathname); } catch { throw erro(400, 'Endereço inválido'); }
   if (rel === '/vendor/three.module.js') {
     if (!fs.existsSync(THREE_JS)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Rode npm install'); }
-    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=86400' });
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Length': fs.statSync(THREE_JS).size, 'Cache-Control': 'max-age=86400' });
+    if (req.method === 'HEAD') return res.end();
     return fs.createReadStream(THREE_JS).pipe(res);
   }
   if (rel === '/') rel = '/index.html';
@@ -78,7 +79,8 @@ function estatico(req, res, url) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Não encontrado');
   }
-  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(full)] || 'application/octet-stream', 'Content-Length': fs.statSync(full).size, 'Cache-Control': 'no-cache' });
+  if (req.method === 'HEAD') return res.end(); // HEAD pede só os cabeçalhos
   fs.createReadStream(full).pipe(res);
 }
 
