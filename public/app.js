@@ -1903,6 +1903,9 @@ $$('[data-cfg]').forEach((el) => {
     const k = el.dataset.cfg;
     const v = el.type === 'checkbox' ? el.checked : el.type === 'range' || el.type === 'number' ? Number(el.value) : el.value;
     await salvarConfig({ [k]: v });
+    // o servidor pode corrigir o valor (fora dos limites, ou em branco): o campo mostra o que ficou gravado
+    if (el.type === 'checkbox') el.checked = !!CFG[k];
+    else if (CFG[k] != null && String(CFG[k]) !== el.value) el.value = CFG[k];
     if (k === 'maosLivres' || k === 'palavraAtivacao') atualizarEscuta();
   });
 });
