@@ -257,3 +257,12 @@ test('páginas: HEAD devolve só os cabeçalhos, com o tamanho certo', async () 
   assert.equal(h.txt, '');
   assert.equal(Number(h.headers['content-length']), Buffer.byteLength(g.txt));
 });
+
+test('proteção: corpo JSON que não é objeto devolve 400 em vez de erro do servidor', async () => {
+  for (const corpo of ['null', '[1,2]', '"texto"', '42']) {
+    const r = await pedir('POST', '/api/notas', { corpo });
+    assert.equal(r.status, 400, corpo);
+  }
+  const ok = await pedir('POST', '/api/notas', { corpo: { titulo: 'Corpo certo' } });
+  assert.equal(ok.status, 200);
+});
