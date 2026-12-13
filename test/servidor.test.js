@@ -328,3 +328,19 @@ test('notas: conteúdo que não é texto vira texto em vez de erro do servidor',
   const vazio = await pedir('POST', '/api/notas', { corpo: { titulo: 'Sem conteúdo' } });
   assert.equal(vault.readNote(vazio.json.id), '# Sem conteúdo\n\n');
 });
+
+test('erros de quem usa voltam como 400, 404 ou 409, não como erro do servidor', async () => {
+  let r = await pedir('POST', '/api/lembretes', { corpo: { data: '2026-12-20', hora: '10:00', texto: '   ' } });
+  assert.equal(r.status, 400);
+  assert.match(r.json.erro, /texto do lembrete/);
+  r = await pedir('POST', '/api/contas', { corpo: { data: '2026-12-20', nome: '' } });
+  assert.equal(r.status, 400);
+  r = await pedir('PATCH', '/api/skills/Viagem', { corpo: { ativa: false } });
+  assert.equal(r.status, 400);
+  r = await pedir('PATCH', `/api/skills/${encodeURIComponent('skills/Nao existe')}`, { corpo: { ativa: false } });
+  assert.equal(r.status, 404);
+  r = await pedir('POST', '/api/skills', { corpo: { nome: 'Repetida', instrucoes: 123 } });
+  assert.equal(r.status, 200);
+  r = await pedir('POST', '/api/skills', { corpo: { nome: 'Repetida' } });
+  assert.equal(r.status, 409);
+});
