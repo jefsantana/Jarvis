@@ -348,3 +348,7 @@ textarea.inp{resize:vertical;line-height:1.5}
   .spin,.spin2,#wave i,#holo::after,#app.holo #ring,.st-ouvindo #core,.st-falando #core{animation:none !important}
   *{scroll-behavior:auto !important;transition-duration:.01ms !important}
 }
+
+/* Foco do teclado visível (só aparece navegando com Tab, não ao clicar com o mouse). */
+:is(button,a,[role="button"],[role="switch"],select,input[type="range"],input[type="checkbox"]):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.inp:focus-visible,#ask:focus-visible,#edTexto:focus-visible{box-shadow:0 0 0 2px rgba(var(--acc-rgb),.45)}
