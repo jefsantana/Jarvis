@@ -37,14 +37,14 @@
     <!-- CÉREBRO -->
     <section class="view on" data-view="cerebro">
       <div class="vh"><h3>Cérebro</h3><span class="sub" id="cerebroInfo"></span></div>
-      <input id="search" class="inp" placeholder="Buscar no cérebro..." autocomplete="off">
+      <input id="search" class="inp" placeholder="Buscar no cérebro..." aria-label="Buscar no cérebro" autocomplete="off">
       <h4>Inspetor</h4>
       <div id="insp" class="box"></div>
       <h4>Principais hubs</h4>
       <div id="hubs"></div>
       <h4>Forças</h4>
-      <div class="sl">Repulsão <input id="fRep" type="range" min="20" max="220" value="100"></div>
-      <div class="sl">Distância <input id="fLen" type="range" min="10" max="100" value="38"></div>
+      <div class="sl">Repulsão <input id="fRep" aria-label="Repulsão entre as notas" type="range" min="20" max="220" value="100"></div>
+      <div class="sl">Distância <input id="fLen" aria-label="Distância das ligações" type="range" min="10" max="100" value="38"></div>
       <h4>Exibição</h4>
       <label class="chk"><input type="checkbox" id="dLab" checked> Nomes dos hubs</label>
       <label class="chk"><input type="checkbox" id="dTag" checked> Mostrar etiquetas</label>
@@ -72,12 +72,12 @@
     <section class="view" data-view="notas">
       <div class="vh"><h3>Notas</h3><button class="btn sm" id="bNovaNota">+ Nova nota</button></div>
       <div id="notasLista">
-        <input id="notasBusca" class="inp" placeholder="Filtrar notas..." autocomplete="off">
+        <input id="notasBusca" class="inp" placeholder="Filtrar notas..." aria-label="Filtrar notas" autocomplete="off">
         <div id="notasItens"></div>
       </div>
       <div id="editor" hidden>
         <div class="edTop"><button class="btn sm" id="edVoltar">← Notas</button><span id="edNome"></span></div>
-        <textarea id="edTexto" spellcheck="true"></textarea>
+        <textarea id="edTexto" spellcheck="true" aria-label="Texto da nota"></textarea>
         <div class="edBar">
           <button class="btn pri" id="edSalvar">Salvar</button>
           <button class="btn" id="edMapa">Ver no mapa</button>
@@ -94,9 +94,9 @@
     <section class="view" data-view="lembretes">
       <div class="vh"><h3>Lembretes</h3><button class="btn sm" id="bAvisos">Ativar avisos</button></div>
       <form id="fLem" class="form">
-        <input class="inp" name="texto" placeholder="O que lembrar? Ex.: ligar para o mecânico" required>
-        <div class="row"><input class="inp" type="date" name="data" required><input class="inp" type="time" name="hora" value="09:00" required></div>
-        <div class="row"><select class="inp" name="repetir"><option value="">Não repetir</option><option value="diario">Todo dia</option><option value="semanal">Toda semana</option><option value="mensal">Todo mês</option><option value="anual">Todo ano</option></select><button class="btn pri">Adicionar</button></div>
+        <input class="inp" name="texto" placeholder="O que lembrar? Ex.: ligar para o mecânico" aria-label="O que lembrar" required>
+        <div class="row"><input class="inp" type="date" name="data" aria-label="Data do lembrete" required><input class="inp" type="time" name="hora" value="09:00" aria-label="Hora do lembrete" required></div>
+        <div class="row"><select class="inp" name="repetir" aria-label="Repetir o lembrete"><option value="">Não repetir</option><option value="diario">Todo dia</option><option value="semanal">Toda semana</option><option value="mensal">Todo mês</option><option value="anual">Todo ano</option></select><button class="btn pri">Adicionar</button></div>
       </form>
       <div class="hint">Também dá para falar: "lembre-me de pagar a luz amanhã às 10".</div>
       <div id="lemLista"></div>
@@ -106,9 +106,9 @@
     <section class="view" data-view="contas">
       <div class="vh"><h3>Contas</h3><span class="sub" id="contasTotal"></span></div>
       <form id="fConta" class="form">
-        <input class="inp" name="nome" placeholder="Nome da conta. Ex.: boleto do carro" required>
-        <div class="row"><input class="inp" type="date" name="data" required title="Vencimento"><input class="inp" name="valor" placeholder="Valor. Ex.: R$ 120,00"></div>
-        <div class="row"><select class="inp" name="repetir"><option value="mensal">Todo mês</option><option value="">Só uma vez</option><option value="anual">Todo ano</option></select><button class="btn pri">Adicionar</button></div>
+        <input class="inp" name="nome" placeholder="Nome da conta. Ex.: boleto do carro" aria-label="Nome da conta" required>
+        <div class="row"><input class="inp" type="date" name="data" required title="Vencimento" aria-label="Vencimento"><input class="inp" name="valor" placeholder="Valor. Ex.: R$ 120,00" aria-label="Valor"></div>
+        <div class="row"><select class="inp" name="repetir" aria-label="Repetir a conta"><option value="mensal">Todo mês</option><option value="">Só uma vez</option><option value="anual">Todo ano</option></select><button class="btn pri">Adicionar</button></div>
       </form>
       <div id="contasLista"></div>
     </section>
@@ -118,9 +118,9 @@
       <div class="vh"><h3>Skills</h3><button class="btn sm" id="bNovaSkill">+ Nova skill</button></div>
       <div class="hint" style="margin-top:0">Skills são receitas em .md que ensinam o Jarvis a fazer algo. As ativas entram em toda conversa.</div>
       <form id="fSkill" class="form" hidden>
-        <input class="inp" name="nome" placeholder="Nome. Ex.: Planejar o jantar" required>
-        <input class="inp" name="quando" placeholder="Quando usar. Ex.: quando eu perguntar o que comer">
-        <textarea class="inp" name="instrucoes" rows="5" placeholder="Passo a passo do que o Jarvis deve fazer"></textarea>
+        <input class="inp" name="nome" placeholder="Nome. Ex.: Planejar o jantar" aria-label="Nome da skill" required>
+        <input class="inp" name="quando" placeholder="Quando usar. Ex.: quando eu perguntar o que comer" aria-label="Quando usar a skill">
+        <textarea class="inp" name="instrucoes" rows="5" placeholder="Passo a passo do que o Jarvis deve fazer" aria-label="Instruções da skill"></textarea>
         <div class="row"><button class="btn pri">Criar skill</button><button class="btn" type="button" id="bCancSkill">Cancelar</button></div>
       </form>
       <div id="skillsLista"></div>
@@ -133,7 +133,7 @@
       <label class="fld">Nome do assistente<input class="inp" data-cfg="nome"></label>
       <label class="fld">Como ele te chama<input class="inp" data-cfg="usuario" placeholder="Seu nome"></label>
       <label class="fld">Personalidade<select class="inp" data-cfg="personalidade"><option value="mordomo">Mordomo britânico</option><option value="amigo">Amigo descontraído</option><option value="objetivo">Objetivo e profissional</option></select></label>
-      <div class="sl">Humor <input type="range" min="0" max="100" data-cfg="humor"></div>
+      <div class="sl">Humor <input type="range" min="0" max="100" data-cfg="humor" aria-label="Humor"></div>
 
       <h4>Aparência</h4>
       <label class="fld">Tema de cores<select class="inp" data-cfg="tema" id="cfgTema"><option value="padrao">Padrão (verde)</option><option value="oceano">Oceano (destaque azul-turquesa)</option><option value="aurora">Aurora (destaque azul-céu e lilás)</option><option value="lagoa">Lagoa (destaque verde-água)</option></select></label>
@@ -141,8 +141,8 @@
       <h4>Voz</h4>
       <label class="chk"><input type="checkbox" data-cfg="vozAtiva"> Responder falando</label>
       <label class="fld">Voz<select class="inp" data-cfg="voz" id="cfgVoz"></select></label>
-      <div class="sl">Velocidade <input type="range" min="-50" max="60" data-cfg="velocidade"></div>
-      <div class="sl">Tom <input type="range" min="-40" max="40" data-cfg="tom"></div>
+      <div class="sl">Velocidade <input type="range" min="-50" max="60" data-cfg="velocidade" aria-label="Velocidade da voz"></div>
+      <div class="sl">Tom <input type="range" min="-40" max="40" data-cfg="tom" aria-label="Tom da voz"></div>
       <button class="btn" id="bTestarVoz">Testar a voz</button>
 
       <h4>Mãos livres</h4>
@@ -225,7 +225,7 @@
     <div class="qs" id="quick"><span class="q">bom dia</span><span class="q">lembre-me de ...</span><span class="q">o que tenho amanhã?</span><span class="q">anota: </span><span class="q">pesquise: </span></div>
     <div id="focoNota" hidden><span>Conversando sobre a nota <b id="focoNome"></b></span><button class="x" id="focoSair" title="Voltar à conversa normal">×</button></div>
     <div class="bar">
-      <input id="ask" placeholder="Pergunte · “lembre-me…” · “bom dia” · “anota: …” · “pesquise: …”" autocomplete="off">
+      <input id="ask" aria-label="Mensagem para o Jarvis" placeholder="Pergunte · “lembre-me…” · “bom dia” · “anota: …” · “pesquise: …”" autocomplete="off">
       <button class="ib" id="bSend" title="Enviar"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
       <button class="ib" id="bStop" title="Parar de falar" hidden><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
     </div>
@@ -247,7 +247,7 @@
       <div class="logo big"><i></i></div>
       <h3>Jarvis</h3>
       <p>Digite o PIN para entrar.</p>
-      <input class="inp" type="password" name="pin" inputmode="numeric" autocomplete="current-password" required>
+      <input class="inp" type="password" name="pin" inputmode="numeric" autocomplete="current-password" aria-label="PIN" required>
       <button class="btn pri wide">Entrar</button>
       <span class="sub" id="pinErro"></span>
     </form>
