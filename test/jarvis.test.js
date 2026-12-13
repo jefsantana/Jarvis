@@ -135,3 +135,11 @@ test('lembretes e contas: recusa data ou hora que não existem', () => {
   assert.ok(!vault.dataValida('2027-02-29'));
   assert.ok(vault.horaValida('23:59') && vault.horaValida('00:00'));
 });
+
+test('"dia 31" num mês que não tem 31 vai para o próximo mês que tem', () => {
+  const novembro = new Date(2026, 10, 5, 10, 0);
+  assert.equal(entenderQuando('pagar o aluguel dia 31', novembro).data, '2026-12-31');
+  const fimDeJaneiro = new Date(2027, 0, 31, 12, 0);
+  assert.equal(entenderQuando('revisão dia 30', fimDeJaneiro).data, '2027-03-30');
+  assert.equal(entenderQuando('consulta dia 10', novembro).data, '2026-11-10');
+});
