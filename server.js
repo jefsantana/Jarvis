@@ -278,7 +278,14 @@ function iniciar() {
   }
   // na primeira vez, cria a pasta de memória com as notas de exemplo de modelo-memoria/
   vault.prepararMemoria();
-  criarServidor().listen(PORT, HOST, () => {
+  const servidor = criarServidor();
+  servidor.on('error', (e) => {
+    if (e.code === 'EADDRINUSE') console.error(`\n  A porta ${PORT} já está em uso. Talvez o Jarvis já esteja aberto em outra janela.\n  Feche o outro ou troque PORT no .env (por exemplo PORT=3001).\n`);
+    else if (e.code === 'EACCES') console.error(`\n  Sem permissão para usar a porta ${PORT}. Troque PORT no .env (por exemplo PORT=3001).\n`);
+    else console.error('\n  Não deu para abrir o servidor:', e.message, '\n');
+    process.exit(1);
+  });
+  servidor.listen(PORT, HOST, () => {
     const cfg = getConfig();
     console.log(`\n  ${cfg.nome} está no ar: http://localhost:${PORT}`);
     console.log(`  Memória: ${vault.VAULT}`);
