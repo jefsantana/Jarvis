@@ -3,11 +3,16 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { ROOT, ymd, hm, dataPorExtenso, saudacao } from './lib/util.js';
 import * as vault from './lib/vault.js';
 import * as google from './lib/google.js';
 import * as cerebro from './lib/cerebro.js';
+import * as midia from './lib/midia.js';
 import { getConfig, setConfig, PERSONALIDADES } from './lib/config.js';
 import { falar, listarVozes } from './lib/tts.js';
 import { criarHistorico } from './lib/historico.js';
@@ -206,15 +211,77 @@ rota('POST', '/api/chat', async ({ req, corpo }) => {
   const nota = corpo.nota ? String(corpo.nota) : conv?.nota || null;
   if (nota && vault.readNote(nota) == null) throw erro(404, 'Essa nota não existe mais.');
   const anteriores = conv ? conv.mensagens.map((m) => ({ quem: m.quem, texto: m.texto })) : (Array.isArray(corpo.historico) ? corpo.historico : []);
-  const r = await cerebro.conversar(msg, anteriores, cfg, { nota });
+  // conversa sobre um vídeo: a pergunta volta para o próprio vídeo no Gemini
+  const video = !nota && conv?.midia ? conv.midia : null;
+  const r = video
+    ? { ...(await midia.perguntar(video, msg, anteriores, cfg)), partes: [], fontes: [], nota: null, acoes: [] }
+    : await cerebro.conversar(msg, anteriores, cfg, { nota });
   try { vault.logConversa(msg, r.texto, cfg.usuario, cfg.nome); } catch { /* não impede a resposta */ }
   let conversa = null;
   try {
     const titulo = nota && !conv ? `Sobre ${nota.split('/').pop()}: ${msg}` : undefined;
     conversa = historico.acrescentar(conv?.id, [{ quem: 'eu', texto: msg }, { quem: 'jarvis', texto: r.texto, fontes: r.fontes, partes: r.partes }], { titulo, nota }).id;
   } catch { /* o histórico não impede a resposta */ }
-  return { ...r, conversa, notaFoco: nota };
+  return { ...r, conversa, notaFoco: nota, midiaFoco: video ? video.titulo || video.nome : null };
 });
+
+// assistir vídeos e áudios (arquivo enviado ou link do YouTube), com o Gemini
+/** Assiste, salva a nota em Vídeos/ e abre uma conversa sobre o vídeo, para as perguntas depois. */
+async function assistirESalvar(fonte, cfg) {
+  const a = await midia.assistir(fonte, cfg);
+  const titulo = vault.nomeLimpo(a.titulo.slice(0, 80));
+  let id = 'Vídeos/' + titulo, i = 2;
+  while (vault.noteExists(id)) id = `Vídeos/${titulo} ${i++}`;
+  vault.writeNote(id, midia.notaDoVideo(a, fonte, `${ymd()} ${hm()}`));
+  const pedido = fonte.tipo === 'youtube' ? 'Assista: ' + fonte.url : 'Assista ao arquivo ' + fonte.nome;
+  let conversa = null;
+  try {
+    conversa = historico.acrescentar(null, [{ quem: 'eu', texto: pedido }, { quem: 'jarvis', texto: a.texto, momentos: a.momentos }],
+      { titulo: 'Vídeo: ' + a.titulo, midia: { ...fonte, titulo: a.titulo, nota: id } }).id;
+  } catch { /* segue sem histórico */ }
+  return { ...a, nota: id, conversa, midia: { tipo: fonte.tipo, url: fonte.url || null, nome: fonte.nome, titulo: a.titulo } };
+}
+rota('POST', '/api/midia/youtube', async ({ req, corpo }) => {
+  limitar('ia', req);
+  const url = midia.linkDoYoutube(corpo.url);
+  if (!url) throw erro(400, 'Mande um link de vídeo do YouTube.');
+  if (!midia.temChave()) throw erro(400, 'Para assistir vídeos, coloque a chave grátis do Gemini em GEMINI_API_KEY no arquivo .env.');
+  return assistirESalvar({ tipo: 'youtube', url, nome: url }, getConfig());
+});
+
+/** Grava o arquivo que chegou numa pasta temporária, sem passar do tamanho avisado. */
+async function gravarArquivo(req, destino, tamanho) {
+  let recebido = 0;
+  const contar = new Transform({
+    transform(pedaco, _cod, feito) {
+      recebido += pedaco.length;
+      if (recebido > tamanho) feito(erro(413, 'O arquivo veio maior do que o avisado.'));
+      else feito(null, pedaco);
+    },
+  });
+  await pipeline(req, contar, fs.createWriteStream(destino));
+  if (recebido !== tamanho) throw erro(400, 'O arquivo chegou pela metade. Tente de novo.');
+}
+async function receberMidia(req, res) {
+  // recusado antes de ler o arquivo: fecha a conexão em vez de esperar o arquivo inteiro chegar
+  const descartar = (e) => { res.setHeader('Connection', 'close'); req.resume(); return e; };
+  try { limitar('ia', req); } catch (e) { throw descartar(e); }
+  const tipo = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const tamanho = Number(req.headers['content-length'] || 0);
+  if (!midia.temChave()) throw descartar(erro(400, 'Para assistir vídeos e áudios, coloque a chave grátis do Gemini em GEMINI_API_KEY no arquivo .env.'));
+  if (!midia.tipoAceito(tipo)) throw descartar(erro(415, 'Mande um arquivo de vídeo ou de áudio.'));
+  if (!Number.isInteger(tamanho) || tamanho <= 0) throw descartar(erro(411, 'Faltou o tamanho do arquivo.'));
+  if (tamanho > midia.LIMITE_ARQUIVO) throw descartar(erro(413, 'O arquivo passa de 2 GB, o limite grátis do Gemini. Corte um trecho e mande de novo.'));
+  const nome = decodificar(String(req.headers['x-nome'] || 'arquivo')).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || 'arquivo';
+  const tmp = path.join(os.tmpdir(), `jarvis-midia-${crypto.randomUUID()}`);
+  try {
+    await gravarArquivo(req, tmp, tamanho);
+    const fonte = await midia.enviarArquivo(tmp, { tipo, nome, tamanho });
+    return await assistirESalvar(fonte, getConfig());
+  } finally {
+    fs.rm(tmp, { force: true }, () => {});
+  }
+}
 
 // histórico de conversas (fica em data/conversas.json, só neste computador)
 rota('GET', '/api/conversas', () => historico.listar());
@@ -272,6 +339,7 @@ async function tratarApi(req, res, url) {
     res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
     return res.end(audio);
   }
+  if (url.pathname === '/api/midia' && req.method === 'POST') return enviar(res, 200, await receberMidia(req, res));
   if (url.pathname === '/api/google/conectar') {
     res.writeHead(302, { Location: google.urlDeLogin() });
     return res.end();

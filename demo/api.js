@@ -229,6 +229,10 @@ rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
   return { ok: true, id };
 });
 // sem voz do servidor: a tela cai sozinha na voz do próprio navegador
+rota('POST', '/api/midia/youtube', async () => {
+  await espera(400);
+  throw erro(400, 'Na demonstração não dá para assistir vídeos. Instalado no seu computador, com a chave grátis do Gemini, eu assisto, resumo com os minutos e respondo perguntas sobre o vídeo.');
+});
 rota('POST', '/api/falar', () => { throw erro(503, 'Na demonstração a voz é a do navegador.'); });
 rota('GET', '/api/vozes', () => []);
 rota('GET', '/api/modelos', () => []);

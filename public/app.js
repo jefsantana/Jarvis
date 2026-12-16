@@ -1356,6 +1356,7 @@ const historico = [];
 let ocupado = false;
 let conversaAtual = null; // id da conversa guardada no histórico
 let notaFoco = null;      // { id, titulo } quando a conversa é sobre uma nota só
+let midiaFoco = null;     // { titulo, tipo, url, nome } quando a conversa é sobre um vídeo ou áudio
 function bolha(quem, texto, classe) {
   const b = $('#bubble'); b.className = 'panel' + (classe ? ' ' + classe : '');
   b.innerHTML = `<small>${esc(quem)}</small><span id="bubbleTxt"></span>`;
@@ -1424,12 +1425,15 @@ function acenderFontes(fontes) {
 
 // ---------- perguntar sobre esta nota ----------
 function marcarFocoNota() {
-  $('#focoNota').hidden = !notaFoco;
-  if (notaFoco) $('#focoNome').textContent = notaFoco.titulo;
-  ask.placeholder = notaFoco ? `Pergunte sobre a nota ${notaFoco.titulo}…` : 'Pergunte · “lembre-me…” · “bom dia” · “anota: …” · “pesquise: …”';
+  const foco = notaFoco || midiaFoco;
+  $('#focoNota').hidden = !foco;
+  if (foco) { $('#focoRot').textContent = notaFoco ? 'a nota' : 'o vídeo'; $('#focoNome').textContent = foco.titulo; }
+  ask.placeholder = notaFoco ? `Pergunte sobre a nota ${notaFoco.titulo}…`
+    : midiaFoco ? `Pergunte sobre o vídeo ${midiaFoco.titulo}…`
+    : 'Pergunte · “lembre-me…” · “bom dia” · “anota: …” · “pesquise: …” · link do YouTube';
 }
 function novaConversa() {
-  conversaAtual = null; notaFoco = null; historico.length = 0; respostaAtual = null;
+  conversaAtual = null; notaFoco = null; midiaFoco = null; historico.length = 0; respostaAtual = null;
   marcarFocoNota();
 }
 function perguntarSobreNota(id) {
@@ -1449,11 +1453,15 @@ const NAS_NOTAS = /^(?:n[ao]s?|em)\s+(?:minhas\s+)?notas?\b/i;
 async function perguntar(texto) {
   texto = String(texto || '').trim();
   if (!texto || ocupado) return;
+  // um link do YouTube no chat: o Jarvis assiste ao vídeo
+  const yt = linkYoutube(texto);
+  if (yt) return assistirYoutube(yt);
+  if (/^(?:assist[ae]|assistir)\s*:?\s*$/i.test(texto)) { $('#fMidia').click(); return; }
   const web = texto.match(PESQUISA);
   if (web && !notaFoco && !NAS_NOTAS.test(web[1])) return pesquisar(web[1]);
   ocupado = true; pararDeFalar();
   bolha('Você', texto, 'me');
-  estado('pensando', notaFoco ? `lendo a nota ${notaFoco.titulo}…` : 'consultando as notas…');
+  estado('pensando', notaFoco ? `lendo a nota ${notaFoco.titulo}…` : midiaFoco ? 'voltando no vídeo…' : 'consultando as notas…');
   try {
     const r = await api('/chat', { method: 'POST', body: { mensagem: texto, historico, conversa: conversaAtual, nota: notaFoco?.id } });
     if (r.conversa) conversaAtual = r.conversa;
@@ -1524,6 +1532,119 @@ async function salvarPesquisa() {
   } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Salvar como nota'; } }
 }
 
+// ---------- assistir vídeos e áudios ----------
+// Arquivo (botão Vídeo ou arrastar para a tela) ou link do YouTube no chat. O Gemini assiste,
+// o Jarvis mostra o resumo com os minutos, salva a nota em Vídeos/ e a conversa continua sobre o vídeo.
+const LIMITE_MIDIA = 2 * 1024 ** 3;
+const DEMO_MIDIA = 'Na demonstração não dá para mandar vídeos. Instalado no seu computador, com a chave grátis do Gemini, eu assisto e resumo com os minutos.';
+function linkYoutube(texto) {
+  const m = String(texto || '').match(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i);
+  return m ? `https://www.youtube.com/watch?v=${m[1]}` : null;
+}
+function segundosDe(tempo) {
+  const p = String(tempo || '').split(':').map(Number);
+  return p.length >= 2 && p.every((n) => Number.isFinite(n) && n >= 0) ? p.reduce((a, n) => a * 60 + n, 0) : null;
+}
+// o Windows às vezes não diz o tipo do arquivo; aí vale a extensão
+const TIPOS_MIDIA = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', avi: 'video/x-msvideo', mpg: 'video/mpeg', mpeg: 'video/mpeg', wmv: 'video/x-ms-wmv', flv: 'video/x-flv', '3gp': 'video/3gpp', mkv: 'video/x-matroska',
+  mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac', aiff: 'audio/aiff', aif: 'audio/aiff' };
+const tipoDoArquivo = (f) => (/^(video|audio)\//.test(f.type) ? f.type : TIPOS_MIDIA[(f.name.split('.').pop() || '').toLowerCase()] || '');
+function htmlMomentos(momentos, m) {
+  if (!momentos?.length) return '';
+  return '<ol class="momentos">' + momentos.map((x) => {
+    const s = segundosDe(x.tempo);
+    const tempo = m?.tipo === 'youtube' && linkWeb(m.url) && s != null
+      ? `<a class="tempo" href="${esc(m.url + '&t=' + s + 's')}" target="_blank" rel="noopener noreferrer" title="Abrir o vídeo neste ponto">${esc(x.tempo)}</a>`
+      : `<span class="tempo">${esc(x.tempo)}</span>`;
+    return `<li>${tempo}<b>${esc(x.titulo)}</b>${x.detalhe ? `<small>${esc(x.detalhe)}</small>` : ''}</li>`;
+  }).join('') + '</ol>';
+}
+function mostrarMidia(r) {
+  respostaAtual = null;
+  const b = $('#bubble'); b.className = 'panel';
+  b.innerHTML = `<small>${esc(CFG.nome || 'Jarvis')} · ${r.midia?.tipo === 'youtube' ? 'vídeo do YouTube' : 'vídeo ou áudio'}</small>` +
+    `<b class="midiaTit">${esc(r.titulo)}</b><span id="bubbleTxt">${esc(r.resumo || r.texto)}</span>` + htmlMomentos(r.momentos, r.midia) +
+    (r.nota ? '<div class="webBtns"><button class="btn sm" id="bNotaVideo">Abrir a nota</button></div>' : '');
+  if (r.nota) $('#bNotaVideo').onclick = () => abrirNota(r.nota);
+}
+async function depoisDoVideo(r) {
+  novaConversa();
+  conversaAtual = r.conversa || null;
+  midiaFoco = { titulo: r.titulo, tipo: r.midia?.tipo, url: r.midia?.url, nome: r.midia?.nome };
+  marcarFocoNota();
+  historico.push({ quem: 'eu', texto: 'Assista: ' + (r.midia?.url || r.midia?.nome || 'vídeo') }, { quem: 'jarvis', texto: r.texto });
+  if (r.ia) mostrarIA(r.ia);
+  await carregarGrafo(true);
+  const n = r.nota && porId.get('n:' + r.nota);
+  if (n) focar(n, true);
+  estado('falando', r.momentos?.length ? `${r.momentos.length} momentos separados…` : 'resumindo…');
+  const fala = falar(r.texto);
+  await digitar(r.resumo || r.texto);
+  mostrarMidia(r);
+  await fala;
+  estado(null);
+}
+async function assistirYoutube(url) {
+  if (ocupado) return;
+  ocupado = true; pararDeFalar();
+  bolha('Você', 'Assista: ' + url, 'me');
+  estado('pensando', 'assistindo ao vídeo… pode levar alguns minutos');
+  try {
+    await depoisDoVideo(await api('/midia/youtube', { method: 'POST', body: { url } }));
+  } catch (e) { bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
+  ocupado = false;
+  if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
+}
+/** Manda o arquivo com a barra de progresso (o fetch não conta o envio). */
+function subirArquivo(arquivo, tipo, progresso) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/midia');
+    x.withCredentials = true;
+    x.setRequestHeader('Content-Type', tipo);
+    x.setRequestHeader('X-Nome', encodeURIComponent(arquivo.name));
+    x.upload.onprogress = (e) => { if (e.lengthComputable) progresso(Math.min(99, Math.floor((e.loaded * 100) / e.total))); };
+    x.upload.onload = () => progresso(100);
+    x.onload = () => {
+      let d = null; try { d = JSON.parse(x.responseText); } catch { /* resposta quebrada */ }
+      if (x.status === 401) { mostrarPin(); reject(new Error('PIN necessário')); return; }
+      if (x.status >= 200 && x.status < 300 && d) resolve(d);
+      else reject(new Error(d?.erro || (x.status ? 'Erro ' + x.status : 'A resposta do Jarvis chegou incompleta. Tente de novo.')));
+    };
+    x.onerror = () => reject(new Error('O Jarvis não respondeu. Ele ainda está aberto no computador?'));
+    x.send(arquivo);
+  });
+}
+async function enviarMidia(arquivo) {
+  if (!arquivo || ocupado) return;
+  if (ESTADO.demo) { toast(DEMO_MIDIA, 5000); return; }
+  const tipo = tipoDoArquivo(arquivo);
+  if (!tipo) { toast('Mande um arquivo de vídeo ou de áudio (MP4, MOV, MP3, WAV…).', 4000); return; }
+  if (arquivo.size > LIMITE_MIDIA) { toast('O arquivo passa de 2 GB, o limite grátis do Gemini. Corte um trecho e mande de novo.', 5000); return; }
+  ocupado = true; pararDeFalar();
+  bolha('Você', 'Assista: ' + arquivo.name, 'me');
+  estado('pensando', 'enviando o arquivo… 0%');
+  try {
+    const r = await subirArquivo(arquivo, tipo, (p) => estado('pensando', p < 100 ? `enviando o arquivo… ${p}%` : 'assistindo… pode levar alguns minutos'));
+    await depoisDoVideo(r);
+  } catch (e) { bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
+  ocupado = false;
+  if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
+}
+$('#fMidia').addEventListener('change', (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) enviarMidia(f); });
+// arrastar um arquivo para qualquer lugar da tela
+let arrastando = 0;
+const temArquivo = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragenter', (e) => { if (!temArquivo(e)) return; e.preventDefault(); arrastando++; $('#soltar').hidden = false; });
+document.addEventListener('dragover', (e) => { if (temArquivo(e)) e.preventDefault(); });
+document.addEventListener('dragleave', (e) => { if (!temArquivo(e)) return; if (--arrastando <= 0) { arrastando = 0; $('#soltar').hidden = true; } });
+document.addEventListener('drop', (e) => {
+  if (!temArquivo(e)) return;
+  e.preventDefault(); arrastando = 0; $('#soltar').hidden = true;
+  const f = e.dataTransfer.files?.[0];
+  if (f) enviarMidia(f);
+});
+
 // ---------- histórico de conversas ----------
 const abertas = new Set();
 const dataHora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${d.toLocaleDateString('pt-BR')} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -1537,7 +1658,7 @@ async function carregarConversas() {
     <div class="conv${c.id === conversaAtual ? ' atual' : ''}${abertas.has(c.id) ? ' aberta' : ''}" data-conv="${esc(c.id)}">
       <div class="convTopo">
         <button class="convSeta" data-acao="recolher" title="${abertas.has(c.id) ? 'Recolher' : 'Ver as mensagens'}" aria-label="${abertas.has(c.id) ? 'Recolher' : 'Ver as mensagens'}" aria-expanded="${abertas.has(c.id)}">${abertas.has(c.id) ? '▾' : '▸'}</button>
-        <div class="convTx" data-acao="recolher"><b>${esc(c.titulo)}</b><small>${dataHora(c.atualizada)} · ${c.total} mensage${c.total === 1 ? 'm' : 'ns'}${c.nota ? ' · sobre ' + esc(c.nota.split('/').pop()) : ''}${c.id === conversaAtual ? ' · aberta agora' : ''}</small></div>
+        <div class="convTx" data-acao="recolher"><b>${esc(c.titulo)}</b><small>${dataHora(c.atualizada)} · ${c.total} mensage${c.total === 1 ? 'm' : 'ns'}${c.nota ? ' · sobre ' + esc(c.nota.split('/').pop()) : ''}${c.midia ? ' · vídeo' : ''}${c.id === conversaAtual ? ' · aberta agora' : ''}</small></div>
         <button class="btn sm" data-acao="abrir">Abrir</button>
         <button class="x" data-acao="apagar" title="Apagar esta conversa" aria-label="Apagar a conversa ${esc(c.titulo)}">×</button>
       </div>
@@ -1549,7 +1670,7 @@ async function preencherMensagens(id, box) {
   box.innerHTML = '<div class="hint">Carregando…</div>';
   try {
     const c = await api('/conversas/' + enc(id));
-    box.innerHTML = c.mensagens.map((m) => `<div class="msg ${m.quem}"><small>${m.quem === 'eu' ? 'Você' : esc(CFG.nome || 'Jarvis')}</small>${esc(m.texto)}${m.fontes?.length ? `<div class="msgFontes">${m.fontes.map((f) => (m.web && linkWeb(f.url) ? `<a href="${esc(linkWeb(f.url))}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>` : `<span data-nota="${esc(f.id || '')}">${esc(f.titulo)}</span>`)).join('')}</div>` : ''}</div>`).join('') || '<div class="hint">Conversa vazia.</div>';
+    box.innerHTML = c.mensagens.map((m) => `<div class="msg ${m.quem}"><small>${m.quem === 'eu' ? 'Você' : esc(CFG.nome || 'Jarvis')}</small>${esc(m.texto)}${m.momentos?.length ? `<div class="msgFontes">${m.momentos.map((x) => `<span>${esc(x.tempo)} ${esc(x.titulo)}</span>`).join('')}</div>` : ''}${m.fontes?.length ? `<div class="msgFontes">${m.fontes.map((f) => (m.web && linkWeb(f.url) ? `<a href="${esc(linkWeb(f.url))}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>` : `<span data-nota="${esc(f.id || '')}">${esc(f.titulo)}</span>`)).join('')}</div>` : ''}</div>`).join('') || '<div class="hint">Conversa vazia.</div>';
   } catch (e) { box.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
 }
 async function abrirConversa(id) {
@@ -1559,10 +1680,12 @@ async function abrirConversa(id) {
     novaConversa();
     conversaAtual = c.id;
     if (c.nota) notaFoco = { id: c.nota, titulo: c.nota.split('/').pop() };
+    else if (c.midia) midiaFoco = { titulo: c.midia.titulo || c.midia.nome || 'vídeo', tipo: c.midia.tipo, url: c.midia.url, nome: c.midia.nome };
     marcarFocoNota();
     for (const m of c.mensagens.slice(-20)) historico.push({ quem: m.quem, texto: m.texto });
     const ultima = [...c.mensagens].reverse().find((m) => m.quem === 'jarvis');
-    if (ultima?.fontes?.length) {
+    if (ultima?.momentos?.length && midiaFoco) mostrarMidia({ titulo: midiaFoco.titulo, texto: ultima.texto, momentos: ultima.momentos, midia: midiaFoco, nota: c.midia.nota });
+    else if (ultima?.fontes?.length) {
       mostrarComFontes({ texto: ultima.texto, partes: ultima.partes, fontes: ultima.fontes, consulta: ultima.web ? c.titulo.replace(/^Pesquisa: /, '') : undefined }, !!ultima.web);
       if (!ultima.web) acenderFontes(ultima.fontes);
     } else bolha(CFG.nome || 'Jarvis', ultima ? ultima.texto : 'Conversa reaberta. Pode continuar.');
@@ -1604,6 +1727,7 @@ $('#bSend').onclick = () => { const v = ask.value; ask.value = ''; perguntar(v);
 // barra de atalhos
 $('#atNota').onclick = () => $('#bNovaNota').click();
 $('#atWeb').onclick = () => { ask.value = 'pesquise: '; ask.focus(); };
+$('#atVideo').onclick = () => { if (ESTADO.demo) { toast(DEMO_MIDIA, 5000); return; } $('#fMidia').click(); };
 $('#atLem').onclick = () => {
   abrirView('lembretes', true);
   const data = $('#fLem [name="data"]'); if (!data.value) data.value = hojeISO();
