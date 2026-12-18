@@ -70,3 +70,8 @@ test('config: fala da abertura aceita sem fala, a mesma voz ou um nome de voz; o
   assert.equal(c.abertura, false);
   assert.equal(c.aberturaMusica, false);
 });
+
+test('config: frase de espera ligada por padrão', () => {
+  assert.equal(PADRAO.frasesEspera, true);
+  assert.equal(setConfig({ frasesEspera: false }).frasesEspera, false);
+});
