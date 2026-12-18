@@ -78,3 +78,47 @@ test('tela: a confirmação concorda em gênero e número e segue a personalidad
   assert.equal(confirmacaoDeTela(comandoDeTela('desliga os pulsos'), 'objetivo'), 'Pulsos desligados.');
   assert.equal(confirmacaoDeTela(comandoDeTela('tema oceano'), 'amigo'), 'Pronto, tema Oceano.');
 });
+
+const { montarDiagnostico, explicarErroEscuta } = ctx.JarvisComandos;
+const base = {
+  reconhecimento: true, seguro: true, permissao: 'granted', vozServidor: { ok: true, ms: 420 },
+  vozesNavegador: 12, vozPortugues: true, respondeFalando: true, maosLivres: false,
+};
+const achar = (linhas, titulo) => linhas.find((l) => l.titulo === titulo);
+
+test('diagnóstico: tudo certo vira só linhas de ok', () => {
+  const l = montarDiagnostico(base);
+  assert.ok(l.every((x) => x.ok === true), JSON.stringify(l));
+  assert.match(achar(l, 'Voz neural').detalhe, /420 ms/);
+});
+
+test('diagnóstico: cada problema diz o que fazer, em português', () => {
+  const l = montarDiagnostico({
+    ...base, reconhecimento: false, seguro: false, permissao: 'denied',
+    vozServidor: { ok: false, erro: 'A voz do servidor não está instalada. Rode npm install.' },
+    vozPortugues: false, respondeFalando: false, maosLivres: true, escutando: false,
+    erroEscuta: 'network', ultimaVoz: 'navegador', erroVoz: 'sem internet', somSaida: 'suspended',
+  });
+  assert.match(achar(l, 'Reconhecimento de voz').detalhe, /Chrome ou o Edge/);
+  assert.match(achar(l, 'Endereço').detalhe, /localhost/);
+  assert.match(achar(l, 'Microfone').detalhe, /cadeado/);
+  assert.match(achar(l, 'Voz neural').detalhe, /npm install/);
+  assert.equal(achar(l, 'Voz do navegador').ok, null);
+  assert.match(achar(l, 'Responder falando').detalhe, /só escreve/);
+  assert.match(achar(l, 'Mãos livres').detalhe, /Desligue e ligue/);
+  assert.match(achar(l, 'Último erro ao ouvir').detalhe, /internet/);
+  assert.match(achar(l, 'Última fala').detalhe, /navegador \(sem internet\)/);
+  assert.match(achar(l, 'Som').detalhe, /Clique/);
+});
+
+test('diagnóstico: mãos livres que se recuperou sozinho conta as vezes', () => {
+  const l = montarDiagnostico({ ...base, maosLivres: true, escutando: true, palavra: 'jarvis', reinicios: 3 });
+  assert.match(achar(l, 'Mãos livres').detalhe, /"jarvis".*3 vezes/);
+});
+
+test('diagnóstico: erros do reconhecimento em português, e um desconhecido aparece com o código', () => {
+  assert.match(explicarErroEscuta('audio-capture'), /nenhum microfone/);
+  assert.match(explicarErroEscuta('not-allowed'), /permissão/);
+  assert.equal(explicarErroEscuta('xyz'), 'erro "xyz"');
+  assert.equal(explicarErroEscuta(''), '');
+});

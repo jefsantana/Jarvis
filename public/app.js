@@ -1233,6 +1233,8 @@ function atualizarHud() {
 //  VOZ: falar e ouvir
 // ============================================================
 let audioAtual = null, falando = false;
+// o que o diagnóstico da voz mostra: por onde saiu a última fala e o último erro ao ouvir
+const diagVoz = { ultimaVoz: '', erroVoz: '', erroEscuta: '', reinicios: 0 };
 /**
  * Fala o texto. Sem opções, usa a voz das Configurações e só fala com "Responder falando" ligado.
  * opcoes: { forcar: fala mesmo com a voz desligada, voz, velocidade, tom, lang (para a voz do navegador),
@@ -1253,7 +1255,9 @@ async function falar(texto, opcoes = {}) {
       audioAtual.play().catch(resolve);
     });
     URL.revokeObjectURL(url);
-  } catch {
+    diagVoz.ultimaVoz = 'servidor'; diagVoz.erroVoz = '';
+  } catch (e) {
+    diagVoz.ultimaVoz = 'navegador'; diagVoz.erroVoz = e?.message || '';
     await falarNoNavegador(texto, opcoes.lang); // sem internet ou voz fora do ar: usa a voz do próprio navegador
   }
   audioAtual = null; falando = false; if (!opcoes.semEstado) estado(null);
@@ -1372,7 +1376,7 @@ $('#bMic').addEventListener('click', () => {
     for (const r of e.results) { if (r.isFinal) final = r[0].transcript; else parcial += r[0].transcript; }
     $('#ask').value = final || parcial;
   };
-  recUnico.onerror = (e) => { if (e.error === 'not-allowed') toast('Permita o microfone no navegador. No celular pela rede, o microfone não funciona sem https.'); };
+  recUnico.onerror = (e) => { diagVoz.erroEscuta = e.error; if (e.error === 'not-allowed') toast('Permita o microfone no navegador. No celular pela rede, o microfone não funciona sem https.'); };
   recUnico.onend = () => {
     $('#bMic').classList.remove('on'); recUnico = null; estado(null);
     const txt = ($('#ask').value || '').trim();
@@ -1406,9 +1410,10 @@ function iniciarEscuta() {
     }
   };
   rec.onerror = (e) => {
+    if (e.error !== 'no-speech' && e.error !== 'aborted') diagVoz.erroEscuta = e.error;
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Sem permissão de microfone. Mãos livres desligado.'); salvarConfig({ maosLivres: false }); marcarTg('maosLivres', false); pararEscuta(); }
   };
-  rec.onend = () => { const r = rec; rec = null; if (escutaAtiva && r && !r._pausado) setTimeout(iniciarEscuta, 400); };
+  rec.onend = () => { const r = rec; rec = null; if (escutaAtiva && r && !r._pausado) { diagVoz.reinicios++; setTimeout(iniciarEscuta, 400); } };
   try { rec.start(); } catch { rec = null; }
 }
 function pararEscuta() { escutaAtiva = false; if (rec) { rec._pausado = true; rec.stop(); rec = null; } estado(null); }
@@ -2169,6 +2174,95 @@ $$('[data-cfg]').forEach((el) => {
   });
 });
 $('#bVerAbertura').onclick = () => abrirAbertura();
+
+// ---------- diagnóstico da voz ----------
+function mostrarDiagnostico(linhas, extra = '') {
+  const box = $('#cfgDiag');
+  box.hidden = false;
+  box.innerHTML = `<ul>${linhas.map((l) => `<li class="${l.ok === true ? 'ok' : l.ok === false ? 'ruim' : 'aviso'}"><b>${esc(l.titulo)}:</b> ${esc(l.detalhe)}</li>`).join('')}</ul>${extra}`;
+}
+$('#bDiag').onclick = async () => {
+  const b = $('#bDiag'); b.disabled = true; b.textContent = 'Verificando…';
+  let permissao = 'prompt';
+  try { permissao = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* Firefox e Safari não dizem */ }
+  // um "ok" curtinho na voz neural, só para medir se ela responde (não toca)
+  let vozServidor;
+  const t0 = performance.now();
+  try { await api('/falar', { method: 'POST', body: { texto: 'ok' } }); vozServidor = { ok: true, ms: Math.round(performance.now() - t0) }; }
+  catch (e) { vozServidor = { ok: false, erro: e.message }; }
+  const vozes = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
+  mostrarDiagnostico(window.JarvisComandos.montarDiagnostico({
+    reconhecimento: !!SR,
+    seguro: window.isSecureContext,
+    permissao,
+    vozServidor,
+    vozesNavegador: vozes.length,
+    vozPortugues: vozes.some((v) => v.lang.replace('_', '-').startsWith('pt')),
+    respondeFalando: !!CFG.vozAtiva,
+    maosLivres: !!CFG.maosLivres,
+    escutando: !!rec,
+    palavra: CFG.palavraAtivacao || 'jarvis',
+    reinicios: diagVoz.reinicios,
+    erroEscuta: diagVoz.erroEscuta,
+    ultimaVoz: diagVoz.ultimaVoz,
+    erroVoz: diagVoz.erroVoz,
+    somSaida: ctxSom?.state,
+  }));
+  b.disabled = false; b.textContent = 'Verificar voz e microfone';
+};
+// fala por 6 segundos: a barra mostra o volume que chega e o texto mostra o que ele entendeu
+$('#bTesteMic').onclick = async () => {
+  const b = $('#bTesteMic'), box = $('#cfgDiag');
+  if (!navigator.mediaDevices?.getUserMedia) { mostrarDiagnostico([{ ok: false, titulo: 'Microfone', detalhe: 'este endereço não permite microfone. Use http://localhost ou https.' }]); return; }
+  b.disabled = true; pararDeFalar(); pausarEscuta();
+  box.hidden = false;
+  box.innerHTML = '<p>Fale alguma coisa agora…</p><div class="medidor" aria-hidden="true"><i></i></div><p id="micOuviu" class="sub"></p>';
+  let stream = null, ac = null, maior = 0, ouviu = '', erro = '';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ac.createAnalyser(); an.fftSize = 1024;
+    ac.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    const fim = Date.now() + 6000;
+    let r = null;
+    if (SR) {
+      r = new SR(); r.lang = 'pt-BR'; r.interimResults = true;
+      r.onresult = (e) => { ouviu = [...e.results].map((x) => x[0].transcript).join(' '); const el = $('#micOuviu'); if (el) el.textContent = 'Entendi: ' + ouviu; };
+      r.onerror = (e) => { erro = e.error; diagVoz.erroEscuta = e.error; };
+      try { r.start(); } catch { r = null; }
+    }
+    await new Promise((resolve) => {
+      const passo = () => {
+        an.getFloatTimeDomainData(buf);
+        let s = 0; for (const v of buf) s += v * v;
+        const nivel = Math.min(1, Math.sqrt(s / buf.length) * 6);
+        maior = Math.max(maior, nivel);
+        const barra = box.querySelector('.medidor i'); if (barra) barra.style.width = Math.round(nivel * 100) + '%';
+        if (Date.now() < fim) requestAnimationFrame(passo); else resolve();
+      };
+      passo();
+    });
+    if (r) try { r.stop(); } catch { /* já parou */ }
+    await new Promise((ok) => setTimeout(ok, 400));
+  } catch (e) {
+    erro = e?.name === 'NotAllowedError' ? 'not-allowed' : e?.name === 'NotFoundError' ? 'audio-capture' : (e?.message || 'erro');
+  }
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  if (ac) ac.close().catch(() => {});
+  const linhas = [];
+  if (erro && !ouviu && maior === 0) linhas.push({ ok: false, titulo: 'Microfone', detalhe: window.JarvisComandos.explicarErroEscuta(erro) });
+  else {
+    linhas.push(maior > 0.08
+      ? { ok: true, titulo: 'Microfone', detalhe: 'o som está chegando' }
+      : { ok: false, titulo: 'Microfone', detalhe: 'quase nenhum som chegou. Confira no sistema qual microfone está escolhido e o volume dele.' });
+    if (SR) linhas.push(ouviu
+      ? { ok: true, titulo: 'Reconhecimento', detalhe: `entendeu "${ouviu.trim()}"` }
+      : { ok: false, titulo: 'Reconhecimento', detalhe: erro && erro !== 'no-speech' ? window.JarvisComandos.explicarErroEscuta(erro) : 'não entendeu nenhuma palavra. Fale mais perto do microfone.' });
+  }
+  mostrarDiagnostico(linhas);
+  b.disabled = false; retomarEscuta();
+};
 $('#bTestarVoz').onclick = () => {
   const ant = CFG.vozAtiva; CFG.vozAtiva = true;
   falar(`Olá${CFG.usuario ? `, ${CFG.usuario}` : ''}. Eu sou o ${CFG.nome}, e esta é a minha voz.`).finally(() => { CFG.vozAtiva = ant; });

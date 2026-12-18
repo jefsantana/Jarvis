@@ -94,7 +94,49 @@
     return `${cmd.nome} ${cmd.ligar ? 'ligad' : 'desligad'}${cmd.fim}${senhor}.`;
   }
 
-  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela };
+  // ---------- diagnóstico da voz ----------
+  /** O que cada erro do reconhecimento de voz do navegador quer dizer, em português. */
+  const ERROS_ESCUTA = {
+    'no-speech': 'não ouviu ninguém falar a tempo',
+    'audio-capture': 'nenhum microfone encontrado',
+    'not-allowed': 'o navegador não deu permissão ao microfone',
+    'service-not-allowed': 'o navegador não deu permissão ao reconhecimento de voz',
+    network: 'sem internet (o reconhecimento do Chrome e do Edge usa a internet)',
+    aborted: 'a escuta foi interrompida',
+    'language-not-supported': 'o navegador não reconhece português',
+  };
+  const explicarErroEscuta = (codigo) => (codigo ? ERROS_ESCUTA[codigo] || `erro "${codigo}"` : '');
+
+  /**
+   * Monta a lista do diagnóstico a partir do que a tela mediu.
+   * Cada linha: { ok: true (tudo certo) | false (problema) | null (aviso), titulo, detalhe }.
+   */
+  function montarDiagnostico(d) {
+    const L = [];
+    L.push(d.reconhecimento
+      ? { ok: true, titulo: 'Reconhecimento de voz', detalhe: 'disponível neste navegador' }
+      : { ok: false, titulo: 'Reconhecimento de voz', detalhe: 'este navegador não tem. Use o Chrome ou o Edge.' });
+    if (!d.seguro) L.push({ ok: false, titulo: 'Endereço', detalhe: 'o microfone só funciona em http://localhost ou https. Pela rede do celular, use o texto.' });
+    if (d.permissao === 'denied') L.push({ ok: false, titulo: 'Microfone', detalhe: 'bloqueado. Clique no cadeado ao lado do endereço e permita o microfone.' });
+    else if (d.permissao === 'granted') L.push({ ok: true, titulo: 'Microfone', detalhe: 'permitido' });
+    else L.push({ ok: null, titulo: 'Microfone', detalhe: 'o navegador ainda vai pedir permissão no primeiro uso' });
+    if (d.vozServidor?.ok) L.push({ ok: true, titulo: 'Voz neural', detalhe: `funcionando (respondeu em ${d.vozServidor.ms} ms)` });
+    else L.push({ ok: false, titulo: 'Voz neural', detalhe: `${d.vozServidor?.erro || 'não respondeu'}. Enquanto isso, ele usa a voz do navegador.` });
+    if (!d.vozesNavegador) L.push({ ok: d.vozServidor?.ok ? null : false, titulo: 'Voz do navegador', detalhe: 'nenhuma voz instalada' });
+    else L.push({ ok: d.vozPortugues ? true : null, titulo: 'Voz do navegador', detalhe: d.vozPortugues ? `${d.vozesNavegador} vozes, com português` : `${d.vozesNavegador} vozes, nenhuma em português` });
+    if (!d.respondeFalando) L.push({ ok: null, titulo: 'Responder falando', detalhe: 'desligado em Configurações > Voz, por isso ele só escreve' });
+    if (d.maosLivres) {
+      L.push(d.escutando
+        ? { ok: true, titulo: 'Mãos livres', detalhe: `ouvindo a palavra "${d.palavra}"${d.reinicios ? `, a escuta já se recuperou ${d.reinicios} ${d.reinicios === 1 ? 'vez' : 'vezes'}` : ''}` }
+        : { ok: false, titulo: 'Mãos livres', detalhe: 'ligado, mas a escuta não está rodando. Desligue e ligue de novo.' });
+    }
+    if (d.erroEscuta) L.push({ ok: false, titulo: 'Último erro ao ouvir', detalhe: explicarErroEscuta(d.erroEscuta) });
+    if (d.ultimaVoz) L.push({ ok: d.ultimaVoz === 'servidor' ? true : null, titulo: 'Última fala', detalhe: d.ultimaVoz === 'servidor' ? 'saiu pela voz neural' : `saiu pela voz do navegador${d.erroVoz ? ` (${d.erroVoz})` : ''}` });
+    if (d.somSaida === 'suspended') L.push({ ok: null, titulo: 'Som', detalhe: 'o navegador ainda não liberou o som. Clique em qualquer lugar da página.' });
+    return L;
+  }
+
+  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela, explicarErroEscuta, montarDiagnostico };
   if (typeof window !== 'undefined') window.JarvisComandos = api;
   if (typeof globalThis !== 'undefined') globalThis.JarvisComandos = api;
 })();
