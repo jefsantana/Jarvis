@@ -1260,6 +1260,45 @@ async function falar(texto, opcoes = {}) {
 }
 
 /**
+ * Sons de aviso, curtinhos e baixos, gerados na hora com a Web Audio (sem arquivo).
+ *   acordar  — ouviu a palavra de ativação
+ *   ouvir    — o microfone abriu
+ *   enviar   — o pedido saiu
+ *   pronto   — a resposta chegou
+ *   erro     — algo deu errado
+ * O navegador só libera som depois de um clique; antes disso o aviso simplesmente não toca.
+ */
+let ctxSom = null;
+const NOTAS_SOM = {
+  acordar: [[880, 0, 0.09], [1318.5, 0.09, 0.14]],
+  ouvir: [[660, 0, 0.12, 990]],
+  enviar: [[440, 0, 0.05]],
+  pronto: [[1046.5, 0, 0.16], [1568, 0.08, 0.28]],
+  erro: [[392, 0, 0.14], [311.1, 0.13, 0.22]],
+};
+function som(tipo) {
+  if (!CFG.sonsInterface || !NOTAS_SOM[tipo]) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!ctxSom) ctxSom = new AC();
+    if (ctxSom.state === 'suspended') ctxSom.resume().catch(() => {});
+    const t0 = ctxSom.currentTime + 0.01;
+    for (const [freq, ini, dur, ate] of NOTAS_SOM[tipo]) {
+      const o = ctxSom.createOscillator(), g = ctxSom.createGain();
+      o.type = tipo === 'enviar' ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(freq, t0 + ini);
+      if (ate) o.frequency.exponentialRampToValueAtTime(ate, t0 + ini + dur);
+      g.gain.setValueAtTime(0.0001, t0 + ini);
+      g.gain.exponentialRampToValueAtTime(tipo === 'enviar' ? 0.06 : 0.1, t0 + ini + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + ini + dur);
+      o.connect(g).connect(ctxSom.destination);
+      o.start(t0 + ini); o.stop(t0 + ini + dur + 0.02);
+    }
+  } catch { /* sem som, sem problema */ }
+}
+
+/**
  * Frase de espera: se a resposta demora, o Jarvis diz algo curto ("Um momento, senhor.")
  * em vez de ficar calado. Vídeo fala na hora, porque sempre demora. Se a resposta chega
  * no meio da frase, espera a frase terminar, para uma fala não cortar a outra.
@@ -1326,7 +1365,7 @@ $('#bMic').addEventListener('click', () => {
   pararDeFalar();
   pausarEscuta();
   recUnico = new SR(); recUnico.lang = 'pt-BR'; recUnico.interimResults = true; recUnico.maxAlternatives = 1;
-  $('#bMic').classList.add('on'); estado('ouvindo', 'ouvindo você…');
+  $('#bMic').classList.add('on'); estado('ouvindo', 'ouvindo você…'); som('ouvir');
   let final = '';
   recUnico.onresult = (e) => {
     let parcial = '';
@@ -1358,6 +1397,7 @@ function iniciarEscuta() {
     const i = n.indexOf(palavra);
     if (i >= 0) {
       pararDeFalar(); // interromper: dizer o nome corta a fala
+      som('acordar');
       const comando = dito.slice(i + palavra.length).replace(/^[\s,.!?]+/, '').trim();
       if (comando.length > 2) perguntar(comando);
       else { esperandoComando = Date.now() + 8000; estado('ouvindo', 'pode falar…'); }
@@ -1486,16 +1526,17 @@ async function perguntar(texto) {
   const web = texto.match(PESQUISA);
   if (web && !notaFoco && !NAS_NOTAS.test(web[1])) return pesquisar(web[1]);
   ocupado = true; pararDeFalar();
-  bolha('Você', texto, 'me');
+  bolha('Você', texto, 'me'); som('enviar');
   estado('pensando', notaFoco ? `lendo a nota ${notaFoco.titulo}…` : midiaFoco ? 'voltando no vídeo…' : 'consultando as notas…');
   try {
     const r = await comEspera(api('/chat', { method: 'POST', body: { mensagem: texto, historico, conversa: conversaAtual, nota: notaFoco?.id } }), notaFoco ? 'nota' : 'pensar');
     if (r.conversa) conversaAtual = r.conversa;
     historico.push({ quem: 'eu', texto }, { quem: 'jarvis', texto: r.texto });
     while (historico.length > 20) historico.shift();
+    som('pronto');
     await depoisDaResposta(r);
   } catch (e) {
-    bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
+    som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
   }
   ocupado = false;
   if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
@@ -1525,7 +1566,7 @@ async function pesquisar(consulta) {
   consulta = String(consulta || '').trim();
   if (!consulta || ocupado) return;
   ocupado = true; pararDeFalar();
-  bolha('Você', 'Pesquisa na web: ' + consulta, 'me');
+  bolha('Você', 'Pesquisa na web: ' + consulta, 'me'); som('enviar');
   estado('pensando', 'pesquisando na internet…');
   try {
     const r = await comEspera(api('/pesquisa', { method: 'POST', body: { consulta, conversa: conversaAtual } }), 'web');
@@ -1533,6 +1574,7 @@ async function pesquisar(consulta) {
     historico.push({ quem: 'eu', texto: 'Pesquisa na web: ' + consulta }, { quem: 'jarvis', texto: r.texto });
     while (historico.length > 20) historico.shift();
     if (r.ia) mostrarIA(r.ia);
+    som('pronto');
     estado('falando', `resumindo ${r.fontes.length} fonte${r.fontes.length === 1 ? '' : 's'}…`);
     const fala = falar(r.texto);
     await digitar(r.texto);
@@ -1540,7 +1582,7 @@ async function pesquisar(consulta) {
     await fala;
     estado(null);
   } catch (e) {
-    bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
+    som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
   }
   ocupado = false;
   if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
@@ -1600,6 +1642,7 @@ async function depoisDoVideo(r) {
   marcarFocoNota();
   historico.push({ quem: 'eu', texto: 'Assista: ' + (r.midia?.url || r.midia?.nome || 'vídeo') }, { quem: 'jarvis', texto: r.texto });
   if (r.ia) mostrarIA(r.ia);
+  som('pronto');
   await carregarGrafo(true);
   const n = r.nota && porId.get('n:' + r.nota);
   if (n) focar(n, true);
@@ -1613,11 +1656,11 @@ async function depoisDoVideo(r) {
 async function assistirYoutube(url) {
   if (ocupado) return;
   ocupado = true; pararDeFalar();
-  bolha('Você', 'Assista: ' + url, 'me');
+  bolha('Você', 'Assista: ' + url, 'me'); som('enviar');
   estado('pensando', 'assistindo ao vídeo… pode levar alguns minutos');
   try {
     await depoisDoVideo(await comEspera(api('/midia/youtube', { method: 'POST', body: { url } }), 'video'));
-  } catch (e) { bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
+  } catch (e) { som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
   ocupado = false;
   if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
 }
@@ -1648,12 +1691,12 @@ async function enviarMidia(arquivo) {
   if (!tipo) { toast('Mande um arquivo de vídeo ou de áudio (MP4, MOV, MP3, WAV…).', 4000); return; }
   if (arquivo.size > LIMITE_MIDIA) { toast('O arquivo passa de 2 GB, o limite grátis do Gemini. Corte um trecho e mande de novo.', 5000); return; }
   ocupado = true; pararDeFalar();
-  bolha('Você', 'Assista: ' + arquivo.name, 'me');
+  bolha('Você', 'Assista: ' + arquivo.name, 'me'); som('enviar');
   estado('pensando', 'enviando o arquivo… 0%');
   try {
     const r = await comEspera(subirArquivo(arquivo, tipo, (p) => estado('pensando', p < 100 ? `enviando o arquivo… ${p}%` : 'assistindo… pode levar alguns minutos')), 'video');
     await depoisDoVideo(r);
-  } catch (e) { bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
+  } catch (e) { som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
   ocupado = false;
   if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
 }

@@ -524,3 +524,14 @@ test('abertura: botão Iniciar, opções em Configurações e música feita no n
   assert.ok(html.includes(`<option value="${PADRAO.vozAbertura}">`), 'a voz padrão da abertura está na lista');
   assert.ok(/createOscillator/.test(js) && !/\.(mp3|ogg|wav)['"]/.test(js), 'a música é gerada, não um arquivo');
 });
+
+test('sons de aviso: cada som usado na tela existe, e há interruptor em Configurações', () => {
+  const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public');
+  const js = fs.readFileSync(path.join(raiz, 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+  const usados = new Set([...js.matchAll(/\bsom\('([a-z]+)'\)/g)].map((m) => m[1]));
+  const bloco = js.slice(js.indexOf('const NOTAS_SOM'), js.indexOf('function som('));
+  for (const s of ['acordar', 'ouvir', 'enviar', 'pronto', 'erro']) assert.ok(usados.has(s), `som ${s} nunca toca`);
+  for (const s of usados) assert.ok(new RegExp(`\\b${s}: \\[`).test(bloco), `som ${s} sem notas`);
+  assert.ok(html.includes('data-cfg="sonsInterface"'));
+});
