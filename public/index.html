@@ -145,6 +145,13 @@
       <div class="sl">Tom <input type="range" min="-40" max="40" data-cfg="tom" aria-label="Tom da voz"></div>
       <button class="btn" id="bTestarVoz">Testar a voz</button>
 
+      <h4>Abertura</h4>
+      <label class="chk"><input type="checkbox" data-cfg="abertura"> Mostrar a abertura ao abrir o Jarvis</label>
+      <label class="chk"><input type="checkbox" data-cfg="aberturaMusica"> Tocar a música da abertura</label>
+      <label class="fld">Fala da abertura<select class="inp" data-cfg="vozAbertura" id="cfgVozAbertura"><option value="en-GB-RyanNeural">Mordomo britânico (voz Ryan, fala em inglês)</option><option value="mesma">A mesma voz das respostas (em português)</option><option value="">Sem fala</option></select></label>
+      <button class="btn" id="bVerAbertura">Ver a abertura agora</button>
+      <div class="hint">O navegador só deixa tocar som depois de um clique, por isso a abertura começa no botão Iniciar. Ela aparece uma vez por aba: recarregar a página não repete.</div>
+
       <h4>Mãos livres</h4>
       <label class="chk"><input type="checkbox" data-cfg="maosLivres"> Ficar ouvindo a palavra de ativação</label>
       <label class="fld">Palavra de ativação<input class="inp" data-cfg="palavraAtivacao"></label>
@@ -244,6 +251,18 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="soltar" hidden><div>Solte o vídeo ou o áudio para o Jarvis assistir</div></div>
+
+  <div id="abertura" hidden>
+    <div class="ab-centro">
+      <div class="ab-aneis" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+      <h2 id="abNome">J.A.R.V.I.S.</h2>
+      <p class="ab-sub" id="abSub" aria-live="polite">Toque em Iniciar para ligar o som e a voz.</p>
+      <button class="btn pri" id="bIniciar">Iniciar</button>
+      <ol id="abLog" aria-label="Sistemas iniciando"></ol>
+      <div class="ab-barra" aria-hidden="true"><i></i></div>
+      <button class="ab-pular" id="bPular">Pular a abertura</button>
+    </div>
+  </div>
 
   <div id="gate" hidden>
     <form id="fPin" class="panel">

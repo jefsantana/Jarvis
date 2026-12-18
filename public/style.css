@@ -352,9 +352,39 @@ textarea.inp{resize:vertical;line-height:1.5}
   #edTexto{height:calc(100vh - 300px)}
 }
 
+/* Abertura: botão Iniciar, anéis, registro dos sistemas e barra (a música é gerada em app.js) */
+#abertura{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,rgba(var(--acc-rgb),.10),var(--bg) 62%);transition:opacity .8s}
+#abertura[hidden]{display:none}
+#abertura.saindo{opacity:0;pointer-events:none}
+.ab-centro{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(420px,90vw);text-align:center}
+.ab-aneis{position:relative;width:180px;height:180px;margin-bottom:6px}
+.ab-aneis i{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(var(--ring-rgb),.3)}
+.ab-aneis i:nth-child(1){border-width:2px;border-top-color:var(--ring);box-shadow:0 0 22px rgba(var(--ring-rgb),.18)}
+.ab-aneis i:nth-child(2){inset:20px;border-style:dashed;border-color:rgba(var(--ring-rgb),.38)}
+.ab-aneis i:nth-child(3){inset:42px;border-width:2px;border-color:rgba(var(--ring-rgb),.22);border-left-color:var(--ring2)}
+.ab-aneis b{position:absolute;inset:66px;border-radius:50%;background:radial-gradient(circle,var(--ring) 0,rgba(var(--ring-rgb),.3) 45%,transparent 72%);opacity:.3;transition:opacity 1s,transform 1s}
+#abertura.rodando .ab-aneis i:nth-child(1){animation:spin 6s linear infinite}
+#abertura.rodando .ab-aneis i:nth-child(2){animation:spin 14s linear infinite reverse}
+#abertura.rodando .ab-aneis i:nth-child(3){animation:spin 3.5s linear infinite}
+#abertura.online .ab-aneis b{opacity:1;transform:scale(1.2)}
+#abNome{margin:0;padding-left:.35em;font-size:26px;letter-spacing:.35em;color:var(--core-txt);text-shadow:0 0 18px rgba(var(--ring-rgb),.6)}
+.ab-sub{margin:0;color:var(--muted);font-size:13px}
+#bIniciar{padding:10px 28px;font-size:14px;letter-spacing:.2em;text-transform:uppercase}
+#abLog{list-style:none;margin:0;padding:0;width:100%;min-height:128px;font:12px/1.75 var(--mono);color:var(--acc-txt);text-align:left}
+#abLog li{opacity:0;animation:abLinha .35s forwards}
+#abLog li::before{content:'> ';color:var(--acc)}
+@keyframes abLinha{from{opacity:0;transform:translateY(4px)}to{opacity:.9;transform:none}}
+.ab-barra{width:100%;height:3px;border-radius:2px;overflow:hidden;background:rgba(var(--ring-rgb),.15)}
+.ab-barra i{display:block;width:0;height:100%;background:var(--ring);box-shadow:0 0 8px var(--ring);transition:width 5.4s cubic-bezier(.3,.1,.2,1)}
+#abertura.rodando .ab-barra i{width:100%}
+#abertura:not(.rodando) #abLog,#abertura:not(.rodando) .ab-barra,#abertura:not(.rodando) .ab-pular{visibility:hidden}
+.ab-pular{background:none;border:0;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer}
+.ab-pular:hover{color:var(--acc)}
+
 /* Quem pede menos movimento no sistema: o anel, a onda e o holograma ficam parados (o mapa já respeita isso). */
 @media (prefers-reduced-motion: reduce){
-  .spin,.spin2,#wave i,#holo::after,#app.holo #ring,.st-ouvindo #core,.st-falando #core{animation:none !important}
+  .spin,.spin2,#wave i,#holo::after,#app.holo #ring,.st-ouvindo #core,.st-falando #core,#abertura .ab-aneis i,#abLog li{animation:none !important}
+  #abLog li{opacity:.9}
   *{scroll-behavior:auto !important;transition-duration:.01ms !important}
 }
 
