@@ -32,3 +32,49 @@ test('espera: não repete a última frase e cai no mordomo se a personalidade fo
   assert.ok(ESPERA.pensar.amigo.includes(fraseDeEspera('tipo-novo', 'amigo', '', () => 0.99)));
   assert.equal(fraseDeEspera('video', 'objetivo', ESPERA.video.objetivo[0], () => 0.5), ESPERA.video.objetivo[0], 'com uma frase só, repete');
 });
+
+const { comandoDeTela, confirmacaoDeTela } = ctx.JarvisComandos;
+
+test('tela: entende troca de tema falada ou digitada', () => {
+  assert.equal(comandoDeTela('Mude para o tema oceano').tema, 'oceano');
+  assert.equal(comandoDeTela('tema aurora').tema, 'aurora');
+  assert.equal(comandoDeTela('Jarvis, coloca o tema verde').tema, 'padrao');
+  assert.equal(comandoDeTela('muda pra lagoa').tema, 'lagoa');
+});
+
+test('tela: liga e desliga os modos e interruptores', () => {
+  const casos = {
+    'ligue o holograma': ['holo', true],
+    'ligue o modo holograma': ['holo', true],
+    'desliga os pulsos': ['pulsos', false],
+    'Jarvis desligue a voz': ['vozAtiva', false],
+    'ativa o modo foco': ['focoTela', true],
+    'sair do modo foco': ['focoTela', false],
+    'abre a câmera': ['camera', true],
+    'fecha a câmera por favor': ['camera', false],
+    'liga o mãos livres': ['maosLivres', true],
+    'acenda os reflexos': ['reflexos', true],
+    'por favor, ligue o isolar': ['foco', true],
+  };
+  for (const [frase, [chave, ligar]] of Object.entries(casos)) {
+    const c = comandoDeTela(frase);
+    assert.ok(c, `não entendeu "${frase}"`);
+    assert.equal(c.chave, chave, frase);
+    assert.equal(c.ligar, ligar, frase);
+  }
+  assert.equal(comandoDeTela('Sexta, ligue o holograma', 'sexta').chave, 'holo', 'usa a palavra de ativação configurada');
+});
+
+test('tela: perguntas e pedidos que só parecem comando continuam indo para a IA', () => {
+  for (const frase of [
+    'como ligo o holograma do carro?', 'ligue para minha mãe', 'mude a reunião para amanhã',
+    'apague a nota do mercado', 'qual o melhor tema para o meu app', 'desligue a luz da sala',
+    'liga o foco no trabalho amanhã cedo', 'mostra a nota do foco', 'tema da festa de sábado',
+  ]) assert.equal(comandoDeTela(frase), null, frase);
+});
+
+test('tela: a confirmação concorda em gênero e número e segue a personalidade', () => {
+  assert.equal(confirmacaoDeTela(comandoDeTela('abre a câmera'), 'mordomo'), 'Câmera ligada, senhor.');
+  assert.equal(confirmacaoDeTela(comandoDeTela('desliga os pulsos'), 'objetivo'), 'Pulsos desligados.');
+  assert.equal(confirmacaoDeTela(comandoDeTela('tema oceano'), 'amigo'), 'Pronto, tema Oceano.');
+});

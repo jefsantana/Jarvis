@@ -1516,9 +1516,34 @@ $('#focoSair').onclick = () => { novaConversa(); bolha(CFG.nome || 'Jarvis', 'Vo
 // "pesquise: ...", "pesquisar sobre ...", "busque na internet ...": vai para a pesquisa na web
 const PESQUISA = /^(?:pesquis[ae]r?(?:\s+(?:na|pela)\s+(?:web|internet))?|(?:busque|buscar|procure|procurar)\s+(?:na|pela)\s+(?:web|internet))(?:\s+sobre)?\s*[:,]?\s+(.+)$/i;
 const NAS_NOTAS = /^(?:n[ao]s?|em)\s+(?:minhas\s+)?notas?\b/i;
+/** Cumpre um comando da tela (tema ou modo), mostra na conversa e confirma falando. */
+async function comandoDeTela(cmd, texto) {
+  bolha('Você', texto, 'me');
+  if (cmd.tipo === 'tema') {
+    aplicarTema(cmd.tema);
+    salvarConfig({ tema: cmd.tema }).catch(() => {});
+  } else if (CHAVES_MODOS.includes(cmd.chave)) {
+    ligarModo(cmd.chave, cmd.ligar);
+  } else {
+    marcarTg(cmd.chave, cmd.ligar);
+    if (cmd.chave === 'foco') modoFoco = cmd.ligar;
+    else if (cmd.chave === 'pulsos') pulsos = cmd.ligar;
+    else {
+      await salvarConfig({ [cmd.chave]: cmd.ligar }).catch(() => {});
+      if (cmd.chave === 'maosLivres') atualizarEscuta();
+    }
+  }
+  const resposta = window.JarvisComandos.confirmacaoDeTela(cmd, CFG.personalidade);
+  bolha(CFG.nome || 'Jarvis', resposta);
+  som('pronto');
+  await falar(resposta);
+}
 async function perguntar(texto) {
   texto = String(texto || '').trim();
   if (!texto || ocupado) return;
+  // "mude para o tema oceano", "ligue o holograma": resolvido na hora, sem a IA
+  const cmd = window.JarvisComandos?.comandoDeTela(texto, CFG.palavraAtivacao);
+  if (cmd) return comandoDeTela(cmd, texto);
   // um link do YouTube no chat: o Jarvis assiste ao vídeo
   const yt = linkYoutube(texto);
   if (yt) return assistirYoutube(yt);
