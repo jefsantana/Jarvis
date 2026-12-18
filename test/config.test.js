@@ -54,3 +54,19 @@ test('config: nome e palavra de ativação em branco voltam ao padrão; o seu no
   assert.equal(setConfig({ usuario: '' }).usuario, '');
   assert.equal(setConfig({ nome: 'Sexta-feira' }).nome, 'Sexta-feira');
 });
+
+test('config: abertura ligada por padrão, com música e a fala na voz britânica', () => {
+  assert.equal(PADRAO.abertura, true);
+  assert.equal(PADRAO.aberturaMusica, true);
+  assert.equal(PADRAO.vozAbertura, 'en-GB-RyanNeural');
+});
+
+test('config: fala da abertura aceita sem fala, a mesma voz ou um nome de voz; o resto volta ao padrão', () => {
+  assert.equal(setConfig({ vozAbertura: '' }).vozAbertura, '');
+  assert.equal(setConfig({ vozAbertura: 'mesma' }).vozAbertura, 'mesma');
+  assert.equal(setConfig({ vozAbertura: 'pt-BR-AntonioNeural' }).vozAbertura, 'pt-BR-AntonioNeural');
+  assert.equal(setConfig({ vozAbertura: '<script>' }).vozAbertura, PADRAO.vozAbertura);
+  const c = setConfig({ abertura: 0, aberturaMusica: '' });
+  assert.equal(c.abertura, false);
+  assert.equal(c.aberturaMusica, false);
+});

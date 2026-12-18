@@ -510,3 +510,17 @@ test('tela: contagens no singular ("1 nota", "1 ligação") e no plural', () => 
   assert.doesNotMatch(app, /Seu cérebro tem \$\{nodes/);
   assert.match(app, /'1 nota acesa'/);
 });
+
+test('abertura: botão Iniciar, opções em Configurações e música feita no navegador, sem arquivo de áudio', async () => {
+  const { PADRAO } = await import('../lib/config.js');
+  const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public');
+  const html = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(raiz, 'app.js'), 'utf8');
+  for (const id of ['abertura', 'bIniciar', 'bPular', 'abLog', 'bVerAbertura', 'cfgVozAbertura']) assert.ok(html.includes(`id="${id}"`), `falta #${id}`);
+  for (const k of ['abertura', 'aberturaMusica', 'vozAbertura']) {
+    assert.ok(k in PADRAO, `${k} fora do config`);
+    assert.ok(html.includes(`data-cfg="${k}"`), `${k} fora de Configurações`);
+  }
+  assert.ok(html.includes(`<option value="${PADRAO.vozAbertura}">`), 'a voz padrão da abertura está na lista');
+  assert.ok(/createOscillator/.test(js) && !/\.(mp3|ogg|wav)['"]/.test(js), 'a música é gerada, não um arquivo');
+});

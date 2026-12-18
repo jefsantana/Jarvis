@@ -1233,12 +1233,18 @@ function atualizarHud() {
 //  VOZ: falar e ouvir
 // ============================================================
 let audioAtual = null, falando = false;
-async function falar(texto) {
-  if (!CFG.vozAtiva || !texto) return;
+/**
+ * Fala o texto. Sem opções, usa a voz das Configurações e só fala com "Responder falando" ligado.
+ * opcoes: { forcar: fala mesmo com a voz desligada, voz, velocidade, tom, lang (para a voz do navegador) }
+ */
+async function falar(texto, opcoes = {}) {
+  if ((!CFG.vozAtiva && !opcoes.forcar) || !texto) return;
   pararDeFalar();
   falando = true; estado('falando', 'falando…');
   try {
-    const blob = await api('/falar', { method: 'POST', body: { texto } });
+    const corpo = { texto };
+    for (const k of ['voz', 'velocidade', 'tom']) if (opcoes[k] != null) corpo[k] = opcoes[k];
+    const blob = await api('/falar', { method: 'POST', body: corpo });
     const url = URL.createObjectURL(blob);
     audioAtual = new Audio(url);
     await new Promise((resolve) => {
@@ -1247,7 +1253,7 @@ async function falar(texto) {
     });
     URL.revokeObjectURL(url);
   } catch {
-    await falarNoNavegador(texto); // sem internet ou voz fora do ar: usa a voz do próprio navegador
+    await falarNoNavegador(texto, opcoes.lang); // sem internet ou voz fora do ar: usa a voz do próprio navegador
   }
   audioAtual = null; falando = false; estado(null);
 }
@@ -1271,12 +1277,14 @@ function textoParaVoz(s) {
     .replace(/\s+([.,!?;:])/g, '$1')
     .trim();
 }
-function falarNoNavegador(texto) {
+function falarNoNavegador(texto, lang = 'pt-BR') {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) return resolve();
     const u = new SpeechSynthesisUtterance(textoParaVoz(texto));
-    u.lang = 'pt-BR';
-    const v = speechSynthesis.getVoices().find((x) => x.lang.replace('_', '-').startsWith('pt-BR'));
+    u.lang = lang;
+    const vozes = speechSynthesis.getVoices();
+    const idioma = (x) => x.lang.replace('_', '-');
+    const v = vozes.find((x) => idioma(x).startsWith(lang)) || vozes.find((x) => idioma(x).startsWith(lang.slice(0, 2)));
     if (v) u.voice = v;
     u.onend = u.onerror = resolve;
     speechSynthesis.speak(u);
@@ -2034,6 +2042,9 @@ async function carregarConfigView() {
   const todos = [...base, ...modelos.filter((m) => !base.some((b) => b.id === m.id))];
   if (!todos.some((m) => m.id === CFG.modelo)) todos.unshift({ id: CFG.modelo, nome: CFG.modelo });
   selMod.innerHTML = todos.map((m) => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join('');
+  // voz da abertura escolhida fora da lista (editada no config.json): aparece mesmo assim
+  const selAb = $('#cfgVozAbertura');
+  if (![...selAb.options].some((o) => o.value === CFG.vozAbertura)) selAb.insertAdjacentHTML('beforeend', `<option value="${esc(CFG.vozAbertura)}">${esc(CFG.vozAbertura)}</option>`);
   // valores
   $$('[data-cfg]').forEach((el) => {
     const v = CFG[el.dataset.cfg];
@@ -2071,10 +2082,204 @@ $$('[data-cfg]').forEach((el) => {
     if (k === 'maosLivres' || k === 'palavraAtivacao') atualizarEscuta();
   });
 });
+$('#bVerAbertura').onclick = () => abrirAbertura();
 $('#bTestarVoz').onclick = () => {
   const ant = CFG.vozAtiva; CFG.vozAtiva = true;
   falar(`Olá${CFG.usuario ? `, ${CFG.usuario}` : ''}. Eu sou o ${CFG.nome}, e esta é a minha voz.`).finally(() => { CFG.vozAtiva = ant; });
 };
+
+// ============================================================
+//  ABERTURA: botão Iniciar, música própria, sistemas subindo e a fala
+// ============================================================
+// O navegador só toca som depois de um clique ou toque, por isso tudo começa no botão Iniciar.
+// A música não é arquivo: é composta aqui mesmo com a Web Audio (nada de trilha de filme).
+function tocarMusicaAbertura() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  const ctx = new AC();
+  const t0 = ctx.currentTime + 0.05;
+  const master = ctx.createGain();
+  master.gain.value = 0.55;
+  const comp = ctx.createDynamicsCompressor();
+  master.connect(comp).connect(ctx.destination);
+
+  // eco de sala: resposta de impulso feita de ruído que some aos poucos
+  const reverb = ctx.createConvolver();
+  const dur = 2.8, taxa = ctx.sampleRate, imp = ctx.createBuffer(2, Math.round(dur * taxa), taxa);
+  for (let c = 0; c < 2; c++) {
+    const d = imp.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  }
+  reverb.buffer = imp;
+  const molhado = ctx.createGain(); molhado.gain.value = 0.45;
+  reverb.connect(molhado).connect(master);
+
+  const hz = (nota) => 440 * Math.pow(2, (nota - 69) / 12); // número MIDI para frequência
+  const env = (g, ini, ataque, pico, fim) => {
+    g.gain.setValueAtTime(0.0001, ini);
+    g.gain.exponentialRampToValueAtTime(pico, ini + ataque);
+    g.gain.exponentialRampToValueAtTime(0.0001, fim);
+  };
+
+  // 1. fundo grave que vai abrindo (ré e lá, osciladores levemente desafinados)
+  const filtro = ctx.createBiquadFilter();
+  filtro.type = 'lowpass'; filtro.Q.value = 6;
+  filtro.frequency.setValueAtTime(180, t0);
+  filtro.frequency.exponentialRampToValueAtTime(2400, t0 + 5.2);
+  const fundo = ctx.createGain();
+  env(fundo, t0, 3, 0.16, t0 + 8.6);
+  filtro.connect(fundo); fundo.connect(master); fundo.connect(reverb);
+  for (const [nota, desaf] of [[38, -7], [38, 7], [45, -5], [45, 5], [50, 0]]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = hz(nota); o.detune.value = desaf;
+    o.connect(filtro); o.start(t0); o.stop(t0 + 8.8);
+  }
+  const sub = ctx.createOscillator(), gSub = ctx.createGain();
+  sub.frequency.value = hz(26); env(gSub, t0, 2.5, 0.22, t0 + 8);
+  sub.connect(gSub).connect(master); sub.start(t0); sub.stop(t0 + 8.2);
+
+  // 2. arpejo de sininhos subindo (ré menor com nona)
+  const arpejo = [62, 65, 69, 76, 74, 77, 81, 86, 81, 88, 86, 93];
+  arpejo.forEach((nota, i) => {
+    const ini = t0 + 0.7 + i * 0.36;
+    for (const [tipo, mult, vol] of [['sine', 1, 0.11], ['triangle', 2, 0.03]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = tipo; o.frequency.value = hz(nota) * mult;
+      env(g, ini, 0.008, vol, ini + 1.4);
+      o.connect(g); g.connect(master); g.connect(reverb);
+      o.start(ini); o.stop(ini + 1.5);
+    }
+  });
+
+  // 3. subida de ruído antes do impacto
+  const ruido = ctx.createBuffer(1, taxa * 2, taxa);
+  const dr = ruido.getChannelData(0);
+  for (let i = 0; i < dr.length; i++) dr[i] = Math.random() * 2 - 1;
+  const fonte = ctx.createBufferSource(); fonte.buffer = ruido;
+  const banda = ctx.createBiquadFilter(); banda.type = 'bandpass'; banda.Q.value = 1.2;
+  banda.frequency.setValueAtTime(400, t0 + 3.8);
+  banda.frequency.exponentialRampToValueAtTime(7000, t0 + 5.5);
+  const gR = ctx.createGain();
+  gR.gain.setValueAtTime(0.0001, t0 + 3.8);
+  gR.gain.exponentialRampToValueAtTime(0.09, t0 + 5.45);
+  gR.gain.exponentialRampToValueAtTime(0.0001, t0 + 5.7);
+  fonte.connect(banda).connect(gR).connect(reverb); gR.connect(master);
+  fonte.start(t0 + 3.8); fonte.stop(t0 + 5.8);
+
+  // 4. impacto: acorde de ré maior aberto, batida grave e brilho no alto ("sistemas online")
+  const tI = t0 + 5.6;
+  const bat = ctx.createOscillator(), gB = ctx.createGain();
+  bat.frequency.setValueAtTime(90, tI); bat.frequency.exponentialRampToValueAtTime(38, tI + 0.5);
+  env(gB, tI, 0.01, 0.5, tI + 0.9);
+  bat.connect(gB).connect(master); bat.start(tI); bat.stop(tI + 1);
+  const fAc = ctx.createBiquadFilter(); fAc.type = 'lowpass';
+  fAc.frequency.setValueAtTime(4000, tI); fAc.frequency.exponentialRampToValueAtTime(600, tI + 3);
+  const gAc = ctx.createGain(); env(gAc, tI, 0.02, 0.12, tI + 3.4);
+  fAc.connect(gAc); gAc.connect(master); gAc.connect(reverb);
+  for (const nota of [50, 57, 62, 66, 69, 74]) {
+    for (const desaf of [-6, 6]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = hz(nota); o.detune.value = desaf;
+      o.connect(fAc); o.start(tI); o.stop(tI + 3.5);
+    }
+  }
+  for (const nota of [81, 86, 90]) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = hz(nota); env(g, tI + 0.05, 0.01, 0.05, tI + 2.6);
+    o.connect(g).connect(reverb); o.start(tI); o.stop(tI + 2.7);
+  }
+
+  const fechar = setTimeout(() => ctx.close().catch(() => {}), 10000);
+  return {
+    parar() {
+      clearTimeout(fechar);
+      const agora = ctx.currentTime;
+      master.gain.cancelScheduledValues(agora);
+      master.gain.setValueAtTime(master.gain.value, agora);
+      master.gain.linearRampToValueAtTime(0, agora + 0.3);
+      setTimeout(() => ctx.close().catch(() => {}), 400);
+    },
+  };
+}
+
+/** O que o Jarvis diz ao terminar a abertura. A voz Ryan (britânica) fala inglês; as outras falam português. */
+function falaDeAbertura() {
+  const escolha = CFG.vozAbertura;
+  if (!escolha) return null;
+  const h = new Date().getHours();
+  const voz = escolha === 'mesma' ? CFG.voz : escolha;
+  if (/^en-/.test(voz)) {
+    const saud = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const trat = CFG.personalidade === 'mordomo' ? 'sir' : CFG.usuario;
+    return {
+      texto: `${saud}${trat ? `, ${trat}` : ''}. All systems are online. I am at your service.`,
+      // um pouco mais lenta e grave: calma de mordomo
+      opcoes: { forcar: true, voz, velocidade: escolha === 'mesma' ? CFG.velocidade : -6, tom: escolha === 'mesma' ? CFG.tom : -4, lang: 'en-GB' },
+    };
+  }
+  return {
+    texto: `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Todos os sistemas estão online. ${CFG.personalidade === 'mordomo' ? 'Às suas ordens, senhor.' : 'Pronto para ajudar.'}`,
+    opcoes: escolha === 'mesma' ? { forcar: true } : { forcar: true, voz, lang: voz.slice(0, 5) },
+  };
+}
+
+/** As linhas que aparecem uma a uma, com o que o Jarvis tem de verdade (lidas na hora em que aparecem). */
+function linhasDeAbertura() {
+  return [
+    () => 'Núcleo iniciado',
+    () => { const n = nodes.filter((x) => x.nota).length; return n ? `Cérebro: ${qtd(n, 'nota carregada', 'notas carregadas')}` : 'Cérebro carregado'; },
+    () => (ESTADO.temChave ? 'Inteligência conectada' : 'Inteligência no modo local'),
+    () => (ESTADO.google?.conectado ? 'Gmail e Agenda conectados' : 'Lembretes e contas prontos'),
+    () => (CFG.vozAtiva ? 'Voz pronta' : 'Respostas por texto'),
+    () => 'Todos os sistemas online',
+  ];
+}
+
+const ABERTURA_VISTA = 'jarvis-abertura-vista';
+function aberturaJaVista() { try { return sessionStorage.getItem(ABERTURA_VISTA) === '1'; } catch { return false; } }
+
+/** Mostra a abertura. A promessa termina quando ela some e a fala acaba (ou quando a pessoa pula). */
+function abrirAbertura() {
+  return new Promise((resolve) => {
+    const el = $('#abertura');
+    const timers = [];
+    let musica = null, fechada = false;
+    el.className = ''; el.hidden = false;
+    $('#abNome').textContent = $('#core').textContent || (CFG.nome || 'Jarvis').toUpperCase();
+    $('#abSub').textContent = CFG.aberturaMusica || CFG.vozAbertura ? 'Toque em Iniciar para ligar o som e a voz.' : 'Toque em Iniciar.';
+    $('#abLog').innerHTML = '';
+    $('#bIniciar').hidden = false;
+    $('#bIniciar').focus();
+    try { sessionStorage.setItem(ABERTURA_VISTA, '1'); } catch { /* aba anônima sem armazenamento */ }
+
+    const fechar = async (fala) => {
+      if (fechada) return;
+      fechada = true;
+      timers.forEach(clearTimeout);
+      document.removeEventListener('keydown', tecla, true);
+      if (!fala && musica) musica.parar();
+      el.classList.add('saindo');
+      setTimeout(() => { el.hidden = true; el.className = ''; }, 800);
+      if (fala) await falar(fala.texto, fala.opcoes).catch(() => {});
+      resolve();
+    };
+    const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+    document.addEventListener('keydown', tecla, true);
+    $('#bPular').onclick = () => fechar();
+    $('#bIniciar').onclick = () => {
+      $('#bIniciar').hidden = true;
+      el.classList.add('rodando');
+      $('#bPular').focus();
+      $('#abSub').textContent = 'Iniciando os sistemas…';
+      if (CFG.aberturaMusica) { try { musica = tocarMusicaAbertura(); } catch { musica = null; } }
+      linhasDeAbertura().forEach((linha, i) => timers.push(setTimeout(() => {
+        const li = document.createElement('li'); li.textContent = linha(); $('#abLog').append(li);
+      }, 450 + i * 900)));
+      timers.push(setTimeout(() => { el.classList.add('online'); $('#abSub').textContent = 'Online'; }, 5600));
+      timers.push(setTimeout(() => fechar(falaDeAbertura()), 6500));
+    };
+  });
+}
 
 // ============================================================
 //  INÍCIO
@@ -2085,16 +2290,20 @@ async function iniciar() {
   } catch { return; }
   atualizarHud();
   if (isMobile()) app.classList.add('sideclosed');
+  // a abertura cobre a tela enquanto o mapa carrega por trás
+  const abertura = CFG.abertura && !aberturaJaVista() ? abrirAbertura() : null;
   await carregarGrafo();
   const u = new URLSearchParams(location.search);
   if (u.get('google')) { toast(u.get('google'), 5000); history.replaceState(null, '', '/'); abrirView('config', true); }
   bolha(CFG.nome, ESTADO.temChave
     ? `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Seu cérebro tem ${qtd(nodes.filter((n) => n.nota).length, 'nota', 'notas')}. Pergunte algo ou diga "bom dia".`
     : `${saudacaoAgora()}${CFG.usuario ? `, ${CFG.usuario}` : ''}. Estou no modo local: entendo "bom dia", "lembre-me de..." e "anota: ...". Coloque a chave grátis do Gemini para conversar de verdade.`);
-  atualizarEscuta();
   atualizarBotaoAvisos();
   checarLembretes();
   setInterval(checarLembretes, 30000);
+  // o microfone do mãos livres só liga depois da abertura, para não ouvir a própria fala
+  if (abertura) await abertura;
+  atualizarEscuta();
 }
 $$('.tg').forEach((el) => comoBotao(el, 'switch'));
 $$('.chips .mode').forEach((el) => comoBotao(el));
