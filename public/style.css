@@ -381,6 +381,19 @@ textarea.inp{resize:vertical;line-height:1.5}
 .ab-pular{background:none;border:0;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer}
 .ab-pular:hover{color:var(--acc)}
 
+/* Diagnóstico da voz (Configurações > Voz) */
+.diagBotoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#cfgDiag{margin-top:8px}
+#cfgDiag[hidden]{display:none}
+#cfgDiag ul{list-style:none;margin:0;padding:0}
+#cfgDiag li{padding:3px 0 3px 20px;position:relative}
+#cfgDiag li::before{position:absolute;left:0;top:3px;font-weight:700}
+#cfgDiag li.ok::before{content:'✓';color:var(--ok)}
+#cfgDiag li.ruim::before{content:'✗';color:var(--coral)}
+#cfgDiag li.aviso::before{content:'!';color:var(--amber);left:4px}
+.medidor{height:8px;border-radius:4px;background:rgba(var(--acc-rgb),.12);overflow:hidden;margin:6px 0}
+.medidor i{display:block;height:100%;width:0;background:var(--acc);transition:width .08s}
+
 /* Quem pede menos movimento no sistema: o anel, a onda e o holograma ficam parados (o mapa já respeita isso). */
 @media (prefers-reduced-motion: reduce){
   .spin,.spin2,#wave i,#holo::after,#app.holo #ring,.st-ouvindo #core,.st-falando #core,#abertura .ab-aneis i,#abLog li{animation:none !important}

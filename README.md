@@ -197,6 +197,7 @@ Reinicie e abra `http://IP-DO-COMPUTADOR:3000` no celular. Sem https o navegador
 - **"A porta 3000 já está em uso"**: o Jarvis já está aberto em outra janela. Feche a outra ou coloque `PORT=3001` no `.env`.
 - **O mapa aparece só em 2D**: rode `npm install` e reinicie. Se continuar, o navegador não liberou o 3D (WebGL); o mapa 2D funciona igual.
 - **A abertura não tocou som**: o navegador só libera o som depois do clique em **Iniciar**. Confira se a aba não está no mudo. Para não ver mais a abertura, desligue em Configurações > Abertura.
+- **Ele não me ouve ou não fala**: abra Configurações > Voz > Diagnóstico da voz. **Verificar voz e microfone** mostra o que está faltando (navegador, permissão, voz neural, mãos livres) e o que fazer. **Testar o microfone** mostra o volume que chega e o que ele entendeu.
 - **A voz soa robótica**: a voz neural precisa do `npm install` e de internet. Sem ela, o Jarvis usa a voz do próprio navegador.
 - **A IA demora e desiste**: o Jarvis espera 60 segundos. Para esperar mais, coloque `JARVIS_ESPERA_IA=120` no `.env`.
 - **"Muitos pedidos seguidos"**: há um limite de perguntas e de tentativas de PIN por minuto. Espere o tempo que aparece na mensagem.
@@ -248,7 +249,7 @@ Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 npm test
 ```
 
-Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, as respostas com fonte, a nota da pesquisa na web e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, o diagnóstico da voz, as respostas com fonte, a nota da pesquisa na web e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
 
 Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo salvo.
 
