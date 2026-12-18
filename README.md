@@ -42,7 +42,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 🔎 **Perguntar sobre esta nota** | Botão no inspetor do mapa e no editor da nota. Abre uma conversa focada só naquela nota: o Jarvis responde com base nela e avisa quando a nota não fala do assunto. |
 | 🛡️ **Proteção do servidor** | Só ouve em `localhost` por padrão, recusa páginas de outros sites, limita o tamanho dos pedidos e quantas perguntas à IA cabem por minuto, barra caminhos de nota para fora da pasta de memória e manda cabeçalhos de segurança (CSP e outros). |
 | 🎬 **Abertura** | Ao abrir, o Jarvis mostra os anéis e o botão **Iniciar**. Um toque liga uma música curta composta no próprio navegador (nada de arquivo nem trilha de filme), os sistemas sobem um a um com os dados reais (notas, IA, agenda) e ele cumprimenta você. A fala padrão é a voz britânica Ryan, em inglês e num tom mais calmo; dá para trocar pela mesma voz das respostas, em português, ou tirar a fala. Liga e desliga em Configurações > Abertura, que também tem **Ver a abertura agora**. Aparece uma vez por aba. |
-| 🗣️ **Conversa por voz** | Microfone do navegador, resposta falada com vozes neurais grátis da Microsoft e modo mãos livres com palavra de ativação ("Jarvis, o que tenho amanhã?"). |
+| 🗣️ **Conversa por voz** | Microfone do navegador, resposta falada com vozes neurais grátis da Microsoft e modo mãos livres com palavra de ativação ("Jarvis, o que tenho amanhã?"). Quando a resposta demora, ele diz uma frase curta no tom da personalidade ("Um momento, senhor.", "Pesquisando.") em vez de ficar calado; desliga em Configurações > Voz. |
 | 📝 **Memória em Markdown** | As notas são arquivos `.md` comuns. Abra a pasta no Obsidian como um cofre e as mudanças aparecem dos dois lados. O mapa entende `[[links]]`, apelidos (`aliases`), tags no texto e no cabeçalho, e não mostra imagens e PDFs anexados como notas. |
 | ⏰ **Lembretes e contas** | Entende datas faladas em português ("amanhã às 10", "dia 15", "segunda que vem às 9 e meia", "às duas da tarde", "daqui a meia hora", "em duas semanas"), avisa na hora e cria sozinho a conta do mês seguinte quando você paga a atual. |
 | ⚡ **Skills** | Receitas em `.md` que ensinam o Jarvis a fazer algo, como o resumo de "bom dia". Liga e desliga com um toque. |
@@ -248,7 +248,7 @@ Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 npm test
 ```
 
-Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as respostas com fonte, a nota da pesquisa na web e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, as respostas com fonte, a nota da pesquisa na web e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
 
 Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo salvo.
 

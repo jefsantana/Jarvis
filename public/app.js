@@ -1235,12 +1235,13 @@ function atualizarHud() {
 let audioAtual = null, falando = false;
 /**
  * Fala o texto. Sem opções, usa a voz das Configurações e só fala com "Responder falando" ligado.
- * opcoes: { forcar: fala mesmo com a voz desligada, voz, velocidade, tom, lang (para a voz do navegador) }
+ * opcoes: { forcar: fala mesmo com a voz desligada, voz, velocidade, tom, lang (para a voz do navegador),
+ *           semEstado: não mexe no anel nem no aviso de estado (frases de espera) }
  */
 async function falar(texto, opcoes = {}) {
   if ((!CFG.vozAtiva && !opcoes.forcar) || !texto) return;
   pararDeFalar();
-  falando = true; estado('falando', 'falando…');
+  falando = true; if (!opcoes.semEstado) estado('falando', 'falando…');
   try {
     const corpo = { texto };
     for (const k of ['voz', 'velocidade', 'tom']) if (opcoes[k] != null) corpo[k] = opcoes[k];
@@ -1255,7 +1256,24 @@ async function falar(texto, opcoes = {}) {
   } catch {
     await falarNoNavegador(texto, opcoes.lang); // sem internet ou voz fora do ar: usa a voz do próprio navegador
   }
-  audioAtual = null; falando = false; estado(null);
+  audioAtual = null; falando = false; if (!opcoes.semEstado) estado(null);
+}
+
+/**
+ * Frase de espera: se a resposta demora, o Jarvis diz algo curto ("Um momento, senhor.")
+ * em vez de ficar calado. Vídeo fala na hora, porque sempre demora. Se a resposta chega
+ * no meio da frase, espera a frase terminar, para uma fala não cortar a outra.
+ */
+let ultimaEspera = '';
+function comEspera(promessa, tipo = 'pensar') {
+  let fala = null;
+  const dizer = () => {
+    if (!CFG.vozAtiva || !CFG.frasesEspera || falando || !window.JarvisComandos) return;
+    ultimaEspera = window.JarvisComandos.fraseDeEspera(tipo, CFG.personalidade, ultimaEspera);
+    fala = falar(ultimaEspera, { semEstado: true });
+  };
+  const t = tipo === 'video' ? (dizer(), null) : setTimeout(dizer, 1200);
+  return promessa.finally(async () => { clearTimeout(t); if (fala) await fala; });
 }
 // As mesmas regras de semMarkdown (lib/util.js): a voz do navegador também não lê marcação, endereços nem tabelas
 function textoParaVoz(s) {
@@ -1471,7 +1489,7 @@ async function perguntar(texto) {
   bolha('Você', texto, 'me');
   estado('pensando', notaFoco ? `lendo a nota ${notaFoco.titulo}…` : midiaFoco ? 'voltando no vídeo…' : 'consultando as notas…');
   try {
-    const r = await api('/chat', { method: 'POST', body: { mensagem: texto, historico, conversa: conversaAtual, nota: notaFoco?.id } });
+    const r = await comEspera(api('/chat', { method: 'POST', body: { mensagem: texto, historico, conversa: conversaAtual, nota: notaFoco?.id } }), notaFoco ? 'nota' : 'pensar');
     if (r.conversa) conversaAtual = r.conversa;
     historico.push({ quem: 'eu', texto }, { quem: 'jarvis', texto: r.texto });
     while (historico.length > 20) historico.shift();
@@ -1510,7 +1528,7 @@ async function pesquisar(consulta) {
   bolha('Você', 'Pesquisa na web: ' + consulta, 'me');
   estado('pensando', 'pesquisando na internet…');
   try {
-    const r = await api('/pesquisa', { method: 'POST', body: { consulta, conversa: conversaAtual } });
+    const r = await comEspera(api('/pesquisa', { method: 'POST', body: { consulta, conversa: conversaAtual } }), 'web');
     if (r.conversa) conversaAtual = r.conversa;
     historico.push({ quem: 'eu', texto: 'Pesquisa na web: ' + consulta }, { quem: 'jarvis', texto: r.texto });
     while (historico.length > 20) historico.shift();
@@ -1598,7 +1616,7 @@ async function assistirYoutube(url) {
   bolha('Você', 'Assista: ' + url, 'me');
   estado('pensando', 'assistindo ao vídeo… pode levar alguns minutos');
   try {
-    await depoisDoVideo(await api('/midia/youtube', { method: 'POST', body: { url } }));
+    await depoisDoVideo(await comEspera(api('/midia/youtube', { method: 'POST', body: { url } }), 'video'));
   } catch (e) { bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
   ocupado = false;
   if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
@@ -1633,7 +1651,7 @@ async function enviarMidia(arquivo) {
   bolha('Você', 'Assista: ' + arquivo.name, 'me');
   estado('pensando', 'enviando o arquivo… 0%');
   try {
-    const r = await subirArquivo(arquivo, tipo, (p) => estado('pensando', p < 100 ? `enviando o arquivo… ${p}%` : 'assistindo… pode levar alguns minutos'));
+    const r = await comEspera(subirArquivo(arquivo, tipo, (p) => estado('pensando', p < 100 ? `enviando o arquivo… ${p}%` : 'assistindo… pode levar alguns minutos')), 'video');
     await depoisDoVideo(r);
   } catch (e) { bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null); }
   ocupado = false;
