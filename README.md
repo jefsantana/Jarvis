@@ -49,9 +49,9 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 🤖 **IA com a sua chave** | Coloque a sua própria chave de API no arquivo `.env` para usar a IA que preferir. |
 | 📅 **Gmail e Agenda** | Lê os compromissos do dia e os e-mails não lidos. Nunca envia, apaga ou muda nada. |
 | 📱 **Celular** | Abre pela rede Wi-Fi de casa, protegido por PIN. |
-| 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Todos usam o mesmo fundo preto; muda só a cor de destaque do anel, das respostas e do mapa. Troque nos botões embaixo do anel ou em Ajustes > Aparência. |
+| 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Todos usam o mesmo fundo preto; muda só a cor de destaque do anel, das respostas e do mapa. Troque nos botões embaixo do anel, em Ajustes > Aparência ou pedindo: "mude para o tema Oceano". |
 | ⌨️ **Atalhos** | Barra embaixo do chat com Falar, Web, Vídeo, Nova nota, Lembrete, Bom dia e Tela cheia. |
-| 🛰️ **Modos** | Painel à direita do anel: **Câmera** (só liga quando você pede, mostra uma prévia e não grava nem envia nada), **Holograma** (efeito no anel e no mapa), **Foco** (esconde os painéis e deixa só o mapa e o anel; Esc sai) e **Reflexos** (brilho extra). No celular, abra pelo atalho Modos. |
+| 🛰️ **Modos** | Painel à direita do anel: **Câmera** (só liga quando você pede, mostra uma prévia e não grava nem envia nada), **Holograma** (efeito no anel e no mapa), **Foco** (esconde os painéis e deixa só o mapa e o anel; Esc sai) e **Reflexos** (brilho extra). No celular, abra pelo atalho Modos. Também dá para pedir falando ou digitando: "ligue o holograma", "desliga os pulsos", "sair do modo foco", "desligue a voz". Esses pedidos são resolvidos na hora, sem gastar a IA. |
 
 ## Demonstração online
 
@@ -248,7 +248,7 @@ Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 npm test
 ```
 
-Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, as respostas com fonte, a nota da pesquisa na web e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, as respostas com fonte, a nota da pesquisa na web e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
 
 Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo salvo.
 
