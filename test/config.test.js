@@ -75,3 +75,8 @@ test('config: frase de espera ligada por padrão', () => {
   assert.equal(PADRAO.frasesEspera, true);
   assert.equal(setConfig({ frasesEspera: false }).frasesEspera, false);
 });
+
+test('config: sons de aviso ligados por padrão e desligáveis', () => {
+  assert.equal(PADRAO.sonsInterface, true);
+  assert.equal(setConfig({ sonsInterface: false }).sonsInterface, false);
+});
