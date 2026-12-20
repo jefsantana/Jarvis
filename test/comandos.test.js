@@ -180,3 +180,21 @@ test('tela: liga e desliga o globo das notícias pela voz', () => {
   assert.equal(comandoDeTela('liga o globo das notícias').ligar, true);
   assert.equal(confirmacaoDeTela(comandoDeTela('desliga o globo'), 'objetivo'), 'Globo das notícias desligado.');
 });
+
+const { pedidoDeRepercussao } = ctx.JarvisComandos;
+
+test('o que falam: entende o pedido e devolve o assunto com acento', () => {
+  const casos = {
+    'O que estão falando sobre o GPT 6 neste mês?': 'o GPT 6',
+    'Jarvis, o que a internet acha do novo iPhone?': 'novo iPhone',
+    'o que o pessoal está dizendo sobre inteligência artificial ultimamente': 'inteligência artificial',
+    'repercussão do show da Anitta': 'show da Anitta',
+    'o que falam de Lula nas redes': 'Lula',
+    'o que estão comentando sobre a Copa do Mundo de 2026 nesta semana': 'a Copa do Mundo de 2026',
+    'o que estão falando sobre São Paulo, neste mês': 'São Paulo',
+  };
+  for (const [frase, assunto] of Object.entries(casos)) assert.equal(pedidoDeRepercussao(frase), assunto, frase);
+  for (const frase of ['o que estão falando de mim', 'o que você está falando?', 'o que está acontecendo no mundo', 'o que tem de bom na Netflix', 'pesquise: o que falam de vinho']) {
+    assert.equal(pedidoDeRepercussao(frase), null, frase);
+  }
+});

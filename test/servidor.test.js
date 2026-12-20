@@ -11,7 +11,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-servidor-'));
 process.env.JARVIS_MEMORIA = path.join(tmp, 'memoria');
 process.env.JARVIS_DADOS = path.join(tmp, 'dados');
 // garante o modo local mesmo se existir um .env com chaves neste computador
-for (const k of ['GEMINI_API_KEY', 'GROQ_API_KEY', 'MISTRAL_API_KEY', 'OPENAI_API_KEY', 'JARVIS_PIN']) process.env[k] = '';
+for (const k of ['GEMINI_API_KEY', 'GROQ_API_KEY', 'MISTRAL_API_KEY', 'OPENAI_API_KEY', 'YOUTUBE_API_KEY', 'JARVIS_PIN']) process.env[k] = '';
 process.env.JARVIS_LIMITE_IA = '1000';
 
 const vault = await import('../lib/vault.js');
@@ -247,6 +247,27 @@ test('notícias: sem chave do Gemini, "conta a 2 inteira" mostra a manchete e o 
   assert.equal(r.json.consulta, 'Notícia: Orçamento aprovado');
   const vazio = await pedir('POST', '/api/noticias/detalhe', { corpo: { titulo: '   ' } });
   assert.equal(vazio.status, 400);
+});
+
+test('o que falam: sem chave de IA, junta as conversas e lê as mais comentadas', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('reddit.com')) return new Response(JSON.stringify({ data: { children: [{ data: { title: 'Vale a pena?', subreddit: 'brasil', score: 10, num_comments: 7, permalink: '/r/brasil/comments/a/b/' } }] } }), { status: 200 });
+    if (u.includes('algolia')) return new Response('erro', { status: 503 });
+    throw new Error('não devia chamar ' + u);
+  };
+  try {
+    const r = await pedir('POST', '/api/repercussao', { corpo: { assunto: 'o carro novo', pedido: 'o que estão falando sobre o carro novo?' } });
+    assert.equal(r.status, 200);
+    assert.match(r.json.texto, /^Achei 1 conversa sobre o carro novo no último mês: 1 no Reddit\./);
+    assert.deepEqual(r.json.usadas, ['Reddit']);
+    assert.match(r.json.avisos.join(' '), /Hacker News recusou o pedido \(erro 503\)/);
+    assert.match(r.json.avisos.join(' '), /YOUTUBE_API_KEY/);
+    assert.ok(r.json.conversa);
+    const vazio = await pedir('POST', '/api/repercussao', { corpo: { assunto: '' } });
+    assert.equal(vazio.status, 400);
+  } finally { globalThis.fetch = original; }
 });
 
 test('pesquisa: salvar como nota cria a nota em Pesquisas com as fontes', async () => {

@@ -267,6 +267,7 @@ textarea.inp{resize:vertical;line-height:1.5}
 .fch.web{border-color:rgba(var(--det-rgb),.45);background:rgba(var(--det-rgb),.08)}
 .fch.web em{background:var(--det)}
 .webBtns{margin-top:8px}
+#bubble .avisosWeb{margin-top:6px;font-size:11.5px;color:var(--muted)}
 .noticiasBtns{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 #bubble .noticiasBtns small{display:inline;margin:0 3px 0 0}
 .noticiasBtns .btn.sm{min-width:30px;padding-left:8px;padding-right:8px}

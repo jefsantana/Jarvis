@@ -226,6 +226,10 @@ rota('POST', '/api/noticias', async () => {
   throw erro(400, 'Na demonstração não dá para buscar as notícias. Instalado no seu computador, eu leio as principais manchetes do Brasil, do mundo ou de um assunto, numeradas, e conto a que você escolher.');
 });
 rota('POST', '/api/noticias/detalhe', async () => { await espera(300); throw erro(400, 'Na demonstração não dá para buscar as notícias.'); });
+rota('POST', '/api/repercussao', async () => {
+  await espera(300);
+  throw erro(400, 'Na demonstração não dá para ver o que estão falando na internet. Instalado no seu computador, eu olho o Reddit, o Hacker News e o YouTube do último mês e resumo as conversas.');
+});
 rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
   const consulta = String(corpo.consulta || '').trim().slice(0, 500);
   if (!consulta) throw erro(400, 'Falta o assunto da pesquisa');
