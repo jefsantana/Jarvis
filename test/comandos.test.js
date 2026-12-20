@@ -122,3 +122,54 @@ test('diagnóstico: erros do reconhecimento em português, e um desconhecido apa
   assert.equal(explicarErroEscuta('xyz'), 'erro "xyz"');
   assert.equal(explicarErroEscuta(''), '');
 });
+
+const { pedidoDeNoticias, pedidoDeDetalhe } = ctx.JarvisComandos;
+
+test('notícias: entende o pedido falado ou digitado, do Brasil, do mundo ou de um assunto', () => {
+  const casos = {
+    'O que está acontecendo no mundo?': ['mundo', null],
+    'Jarvis, o que tá acontecendo no Brasil hoje?': ['brasil', null],
+    'quais são as notícias de hoje': ['brasil', null],
+    'me dá as principais notícias do mundo': ['mundo', null],
+    'notícias': ['brasil', null],
+    'manchetes do dia': ['brasil', null],
+    'resumo das notícias': ['brasil', null],
+    'quais as novidades no mundo?': ['mundo', null],
+    'o que há de novo no mundo': ['mundo', null],
+    'o que tem de notícia?': ['brasil', null],
+    'notícias sobre o Flamengo': ['brasil', 'o Flamengo'],
+    'Jarvis, notícias sobre inteligência artificial hoje': ['brasil', 'inteligência artificial'],
+    'notícias sobre Lula, hoje?': ['brasil', 'Lula'],
+  };
+  for (const [frase, [regiao, assunto]] of Object.entries(casos)) {
+    const p = pedidoDeNoticias(frase);
+    assert.ok(p, `não entendeu "${frase}"`);
+    assert.equal(p.regiao, regiao, frase);
+    assert.equal(p.assunto, assunto, frase);
+  }
+});
+
+test('notícias: perguntas parecidas continuam indo para a IA', () => {
+  for (const frase of ['o que está acontecendo com meu projeto?', 'como ler notícias no celular?', 'anota: ver notícias amanhã', 'lembre-me de ver as notícias às 8', 'pesquise: notícias falsas na eleição', 'qual a melhor fonte de notícias do mundo para estudar inglês']) {
+    assert.equal(pedidoDeNoticias(frase), null, frase);
+  }
+});
+
+test('notícias: depois da lista, "conta a 2 inteira" escolhe a notícia certa', () => {
+  const casos = {
+    'conta a 2 inteira': 2, 'Jarvis, fala mais da terceira': 3, 'detalha a última': 5, 'a segunda': 2,
+    'notícia 4': 4, 'me conta mais sobre a primeira': 1, 'e a quinta?': 5, 'abre a 3': 3,
+    'fala mais da 2 por favor': 2, 'quero saber da quarta': 4,
+  };
+  for (const [frase, n] of Object.entries(casos)) assert.equal(pedidoDeDetalhe(frase, 5), n, frase);
+  for (const frase of ['2', 'conta a 9', 'qual a capital da segunda guerra', 'o que é a 2 guerra mundial', 'e a quinta-feira?']) {
+    assert.equal(pedidoDeDetalhe(frase, 5), null, frase);
+  }
+  assert.equal(pedidoDeDetalhe('conta a 2 inteira', 0), null, 'sem lista, nada');
+  assert.equal(pedidoDeDetalhe('conta inteira', 1), 1, 'com uma notícia só');
+  assert.equal(pedidoDeDetalhe('conta inteira', 5), null);
+});
+
+test('espera: tem frases para as notícias', () => {
+  assert.ok(ESPERA.noticias.mordomo.length);
+});

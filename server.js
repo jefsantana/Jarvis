@@ -13,6 +13,7 @@ import * as vault from './lib/vault.js';
 import * as google from './lib/google.js';
 import * as cerebro from './lib/cerebro.js';
 import * as midia from './lib/midia.js';
+import * as noticias from './lib/noticias.js';
 import { getConfig, setConfig, PERSONALIDADES } from './lib/config.js';
 import { falar, listarVozes } from './lib/tts.js';
 import { criarHistorico } from './lib/historico.js';
@@ -314,6 +315,39 @@ rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
   while (vault.noteExists(id)) id = `Pesquisas/${titulo} ${i++}`;
   vault.writeNote(id, notaDaPesquisa({ consulta, partes, fontes, buscas }, `${ymd()} ${hm()}`));
   return { ok: true, id };
+});
+// notícias: manchetes do Google Notícias (RSS grátis, sem chave) e "conta a 2 inteira" pela pesquisa na web
+rota('POST', '/api/noticias', async ({ req, corpo }) => {
+  limitar('web', req);
+  const r = await noticias.manchetes({ regiao: corpo.regiao, assunto: corpo.assunto });
+  let conversa = null;
+  try {
+    const conv = conversaDe(corpo);
+    conversa = historico.acrescentar(conv?.id, [{ quem: 'eu', texto: String(corpo.pedido || r.consulta).slice(0, 500) }, { quem: 'jarvis', texto: r.texto, fontes: r.fontes, partes: r.partes, web: true }], { titulo: r.consulta }).id;
+  } catch { /* segue sem histórico */ }
+  return { ...r, conversa };
+});
+rota('POST', '/api/noticias/detalhe', async ({ req, corpo }) => {
+  limitar('web', req);
+  const n = noticias.noticiaDoPedido(corpo);
+  if (!n) throw erro(400, 'Falta a notícia para detalhar.');
+  const original = n.link ? [{ titulo: n.fonte || 'notícia original', url: n.link }] : [];
+  let r;
+  if (cerebro.temGemini()) {
+    r = await cerebro.pesquisarWeb(noticias.pedidoDeDetalhe(n), getConfig());
+    // a notícia original entra na lista de fontes, se a pesquisa não trouxe o mesmo link
+    if (n.link && !r.fontes.some((f) => f.url === n.link)) r.fontes.push(original[0]);
+  } else {
+    const texto = `${n.titulo}${n.fonte ? `, de ${n.fonte}` : ''}. Para eu contar a notícia inteira, coloque a chave grátis do Gemini em GEMINI_API_KEY no arquivo .env. Enquanto isso, o link da notícia está aqui embaixo.`;
+    r = { texto, partes: [{ texto, fontes: original.length ? [0] : [] }], fontes: original, buscas: [], ia: { provedor: 'Modo local', modelo: null, reserva: false } };
+  }
+  const consulta = 'Notícia: ' + n.titulo;
+  let conversa = null;
+  try {
+    const conv = conversaDe(corpo);
+    conversa = historico.acrescentar(conv?.id, [{ quem: 'eu', texto: String(corpo.pedido || consulta).slice(0, 500) }, { quem: 'jarvis', texto: r.texto, fontes: r.fontes, partes: r.partes, web: true }], { titulo: consulta }).id;
+  } catch { /* segue sem histórico */ }
+  return { ...r, consulta, noticia: n, conversa };
 });
 rota('GET', '/api/vozes', () => listarVozes());
 rota('GET', '/api/modelos', () => cerebro.listarModelos());

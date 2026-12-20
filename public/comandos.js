@@ -24,6 +24,11 @@
       amigo: ['Vou dar uma olhada na internet.', 'Pesquisando aqui.'],
       objetivo: ['Pesquisando.', 'Buscando as fontes.'],
     },
+    noticias: {
+      mordomo: ['Lendo as manchetes, senhor.', 'Um momento, vejo as notícias.', 'Consultando os jornais.'],
+      amigo: ['Deixa eu ver as notícias.', 'Vou dar uma olhada nas manchetes.'],
+      objetivo: ['Lendo as manchetes.', 'Buscando as notícias.'],
+    },
     video: {
       mordomo: ['Assistindo ao vídeo, senhor. Pode levar alguns minutos.'],
       amigo: ['Vou assistir aqui, pode levar uns minutinhos.'],
@@ -94,6 +99,76 @@
     return `${cmd.nome} ${cmd.ligar ? 'ligad' : 'desligad'}${cmd.fim}${senhor}.`;
   }
 
+  // ---------- notícias ----------
+  // "o que está acontecendo no mundo?", "notícias de hoje", "notícias sobre o Flamengo".
+  // Só frases curtas que são o próprio pedido, para "o que está acontecendo com meu projeto?" continuar indo para a IA.
+  /** Tira a palavra de ativação, os "por favor" e a pontuação do começo e do fim. */
+  function limparPedido(texto, palavraAtivacao) {
+    let t = normalizar(String(texto || '').replace(/[?¿]/g, ' '));
+    const nome = normalizar(palavraAtivacao || 'jarvis');
+    t = t.replace(/^(ei |hey |ok )?/, '');
+    if (nome && (t === nome || t.startsWith(nome + ' '))) t = t.slice(nome.length).trim();
+    return t.replace(/^(por favor |pode |voce pode |quero |eu quero |queria |gostaria de )/, '').replace(/ por favor$/, '').trim();
+  }
+  const LUGAR = { mundo: 'mundo', brasil: 'brasil', pais: 'brasil' };
+  const QUANDO = '(?: (?:de hoje|do dia|de agora|agora|hoje|mais recentes|do momento))?';
+  const VERBO_NOTICIA = '(?:(?:me |nos )?(?:da|de|diz|diga|conta|conte|fala|fale|le|leia|traz|traga|mostra|mostre|lista|liste|ve|veja|quais sao|quais|tem|ha|resume|resuma) (?:me )?)?';
+  const RE_ACONTECENDO = /^(?:o que|oque) (?:esta|ta|anda|tem) (?:acontecendo|rolando)(?: de importante)? (?:no|pelo|em todo o|ao redor do) (mundo|brasil|pais)(?: hoje| agora)?$/;
+  const RE_NOVIDADES = /^(?:quais (?:sao )?)?(?:as )?(?:novidades|noticias) (?:no|do|pelo) (mundo|brasil|pais)(?: hoje| agora)?$|^o que (?:tem|ha) de (?:noticia|noticias|novidade|novo) (?:no|pelo) (mundo|brasil|pais)(?: hoje)?$/;
+  const RE_TEM_NOTICIA = /^o que (?:tem|ha) de (?:noticia|noticias|novidade)(?: hoje| agora)?$/;
+  const RE_MANCHETES = new RegExp(`^${VERBO_NOTICIA}(?:as |umas |o )?(?:resumo d(?:as|e) )?(?:principais |ultimas |maiores )?(noticias|manchetes)${QUANDO}(?: (?:do|no|pelo|de todo o) (mundo|brasil|pais))?${QUANDO}$`);
+  const RE_ASSUNTO = new RegExp(`^${VERBO_NOTICIA}(?:as )?(?:principais |ultimas )?noticias (?:sobre|de|do|da|dos|das) (.+)$`);
+
+  /** Entende um pedido de notícias. Devolve { regiao: 'mundo' | 'brasil', assunto: string | null } ou null. */
+  function pedidoDeNoticias(texto, palavraAtivacao = 'jarvis') {
+    const t = limparPedido(texto, palavraAtivacao);
+    if (!t || t.split(' ').length > 10) return null;
+    let m = t.match(RE_ACONTECENDO) || t.match(RE_NOVIDADES);
+    if (m) return { regiao: LUGAR[m[1] || m[2]], assunto: null };
+    if (RE_TEM_NOTICIA.test(t)) return { regiao: 'brasil', assunto: null };
+    m = t.match(RE_MANCHETES);
+    if (m) return { regiao: LUGAR[m[2]] || 'brasil', assunto: null };
+    m = t.match(RE_ASSUNTO);
+    if (m) {
+      const assunto = m[1].replace(/ (de hoje|hoje|agora)$/, '').trim();
+      if (!assunto || assunto.split(' ').length > 6) return null;
+      // "notícias de amanhã" ou "notícias da semana" não são um assunto
+      if (/^(amanha|ontem|semana|mes|dia|hoje)$/.test(assunto)) return { regiao: 'brasil', assunto: null };
+      // devolve o assunto como foi dito, com acento: as últimas palavras da frase original
+      const palavras = String(texto).replace(/[?¿!.,;:]+/g, ' ').replace(/\s+(de hoje|hoje|agora)\s*$/i, '').trim().split(/\s+/);
+      const n = assunto.split(' ').length;
+      return { regiao: 'brasil', assunto: palavras.length >= n ? palavras.slice(-n).join(' ') : assunto };
+    }
+    return null;
+  }
+
+  const NUMEROS = {
+    um: 1, uma: 1, primeira: 1, primeiro: 1, dois: 2, duas: 2, segunda: 2, segundo: 2, tres: 3, terceira: 3, terceiro: 3,
+    quatro: 4, quarta: 4, quarto: 4, cinco: 5, quinta: 5, quinto: 5, seis: 6, sexta: 6, sexto: 6,
+    sete: 7, setima: 7, setimo: 7, oito: 8, oitava: 8, oitavo: 8, ultima: -1, ultimo: -1,
+  };
+  const RE_DETALHE = /^(?:(?:me |nos )?(?:conta|conte|contar|fala|fale|falar|detalha|detalhe|detalhar|explica|explique|explicar|aprofunda|aprofunde|le|leia|ler|abre|abra|abrir|mostra|mostre|quero saber|saber|me fala|mais|e)(?: (?:mais|melhor|inteira|inteiro|completa|completo|tudo))?(?: (?:sobre|de|da|do|na|no|a|o))? )?(?:(?:a|o) )?(?:noticia |numero |noticia numero )?(\d{1,2}|[a-z]+)(?: (?:inteira|inteiro|completa|completo|toda|todo|por favor|noticia|em detalhes|com detalhes))*$/;
+
+  /**
+   * Depois de uma lista de notícias, entende "conta a 2 inteira", "fala mais da terceira", "detalha a última".
+   * Devolve o número da notícia (1 em diante) ou null. Com uma notícia só, "conta inteira" e "conta mais" valem 1.
+   */
+  function pedidoDeDetalhe(texto, total, palavraAtivacao = 'jarvis') {
+    if (!total) return null;
+    const t = limparPedido(texto, palavraAtivacao);
+    if (!t || t.split(' ').length > 9) return null;
+    if (total === 1 && /^(?:me )?(?:conta|conte|fala|fale|detalha|detalhe|explica|explique)(?: (?:mais|inteira|tudo|melhor|em detalhes|com detalhes))+$/.test(t)) return 1;
+    const m = t.match(RE_DETALHE);
+    if (!m) return null;
+    // um número solto ("2") só vale com um pedido antes; "a 2", "a segunda" e "notícia 2" valem sozinhos
+    const temPedido = /^(?:me |nos )?(?:conta|conte|contar|fala|fale|falar|detalha|detalhe|detalhar|explica|explique|explicar|aprofunda|aprofunde|le|leia|ler|abre|abra|abrir|mostra|mostre|quero|saber|mais|e)\b/.test(t)
+      || /^(?:a|o|noticia|numero) /.test(t);
+    if (!temPedido) return null;
+    let n = /^\d+$/.test(m[1]) ? Number(m[1]) : NUMEROS[m[1]];
+    if (n === -1) n = total;
+    return Number.isInteger(n) && n >= 1 && n <= total ? n : null;
+  }
+
   // ---------- diagnóstico da voz ----------
   /** O que cada erro do reconhecimento de voz do navegador quer dizer, em português. */
   const ERROS_ESCUTA = {
@@ -136,7 +211,7 @@
     return L;
   }
 
-  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela, explicarErroEscuta, montarDiagnostico };
+  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela, pedidoDeNoticias, pedidoDeDetalhe, explicarErroEscuta, montarDiagnostico };
   if (typeof window !== 'undefined') window.JarvisComandos = api;
   if (typeof globalThis !== 'undefined') globalThis.JarvisComandos = api;
 })();

@@ -259,6 +259,9 @@ textarea.inp{resize:vertical;line-height:1.5}
 .fch.web{border-color:rgba(var(--det-rgb),.45);background:rgba(var(--det-rgb),.08)}
 .fch.web em{background:var(--det)}
 .webBtns{margin-top:8px}
+.noticiasBtns{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#bubble .noticiasBtns small{display:inline;margin:0 3px 0 0}
+.noticiasBtns .btn.sm{min-width:30px;padding-left:8px;padding-right:8px}
 #bubble .midiaTit{display:block;margin-bottom:3px;color:var(--acc-txt)}
 .momentos{list-style:none;margin:8px 0 0;padding:7px 0 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:5px}
 .momentos li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline}

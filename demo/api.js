@@ -221,6 +221,11 @@ rota('POST', '/api/pesquisa', async () => {
   await espera(300);
   throw erro(400, 'A pesquisa na web usa o Gemini com a sua chave, então fica desligada na demonstração. Instalado no seu computador, ela resume a pesquisa e mostra as fontes.');
 });
+rota('POST', '/api/noticias', async () => {
+  await espera(300);
+  throw erro(400, 'Na demonstração não dá para buscar as notícias. Instalado no seu computador, eu leio as principais manchetes do Brasil, do mundo ou de um assunto, numeradas, e conto a que você escolher.');
+});
+rota('POST', '/api/noticias/detalhe', async () => { await espera(300); throw erro(400, 'Na demonstração não dá para buscar as notícias.'); });
 rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
   const consulta = String(corpo.consulta || '').trim().slice(0, 500);
   if (!consulta) throw erro(400, 'Falta o assunto da pesquisa');
