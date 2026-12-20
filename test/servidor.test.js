@@ -270,6 +270,25 @@ test('o que falam: sem chave de IA, junta as conversas e lê as mais comentadas'
   } finally { globalThis.fetch = original; }
 });
 
+test("God's Eye: diz se o programa está rodando no endereço do .env", async () => {
+  const falso = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>globo</html>'); });
+  await new Promise((r) => falso.listen(0, '127.0.0.1', r));
+  try {
+    process.env.JARVIS_GODS_EYE_URL = `http://127.0.0.1:${falso.address().port}/`;
+    const ok = await pedir('GET', '/api/godseye');
+    assert.deepEqual(ok.json, { url: `http://127.0.0.1:${falso.address().port}/`, aberto: true });
+    const porta = falso.address().port;
+    await new Promise((r) => falso.close(r));
+    const fechado = await pedir('GET', '/api/godseye');
+    assert.deepEqual(fechado.json, { url: `http://127.0.0.1:${porta}/`, aberto: false });
+    process.env.JARVIS_GODS_EYE_URL = 'javascript:alert(1)';
+    assert.equal((await pedir('GET', '/api/godseye')).json.url, 'http://localhost:4173/', 'endereço estranho volta ao padrão');
+  } finally {
+    delete process.env.JARVIS_GODS_EYE_URL;
+    if (falso.listening) falso.close();
+  }
+});
+
 test('pesquisa: salvar como nota cria a nota em Pesquisas com as fontes', async () => {
   const corpo = {
     consulta: 'melhor época para plantar tomate',

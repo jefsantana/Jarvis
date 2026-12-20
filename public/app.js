@@ -1556,6 +1556,8 @@ async function perguntar(texto) {
   // "mude para o tema oceano", "ligue o holograma": resolvido na hora, sem a IA
   const cmd = window.JarvisComandos?.comandoDeTela(texto, CFG.palavraAtivacao);
   if (cmd) return comandoDeTela(cmd, texto);
+  // "abre o God's Eye": abre o programa à parte numa aba nova, se estiver rodando no computador
+  if (window.JarvisComandos?.pedidoDeGodsEye(texto, CFG.palavraAtivacao)) return abrirGodsEye(texto);
   // um link do YouTube no chat: o Jarvis assiste ao vídeo
   const yt = linkYoutube(texto);
   if (yt) return assistirYoutube(yt);
@@ -1708,6 +1710,35 @@ async function detalharNoticia(k, texto) {
   }
   ocupado = false;
   if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
+}
+// ---------- God's Eye View (programa à parte) ----------
+async function abrirGodsEye(texto) {
+  if (ocupado) return;
+  ocupado = true; pararDeFalar();
+  bolha('Você', texto, 'me'); som('enviar');
+  const senhor = CFG.personalidade === 'mordomo' ? ', senhor' : '';
+  try {
+    const g = await api('/godseye');
+    const link = `<div class="webBtns"><a class="btn sm" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">Abrir o God's Eye View</a></div>`;
+    let fala;
+    if (g.aberto) {
+      // aberto pela voz, o navegador pode bloquear a aba nova; aí fica o botão para abrir com um toque
+      const aba = window.open(g.url, '_blank');
+      if (aba) { aba.opener = null; fala = `Abrindo o God's Eye View${senhor}.`; }
+      else fala = `O navegador não deixou abrir sozinho${senhor}. Toque no botão para abrir o God's Eye View.`;
+    } else {
+      fala = g.demo
+        ? 'Na demonstração não dá para abrir o God\'s Eye View. Ele é um programa à parte, instalado no seu computador.'
+        : `Não achei o God's Eye View rodando${senhor}. Ele é um programa à parte: inicie com npm run dev na pasta dele e peça de novo. O passo a passo está no README.`;
+    }
+    som(g.aberto ? 'pronto' : 'erro');
+    const b = $('#bubble'); b.className = 'panel';
+    b.innerHTML = `<small>${esc(CFG.nome || 'Jarvis')}</small><span id="bubbleTxt">${esc(fala)}</span>` + (g.aberto || !g.demo ? link : '');
+    await falar(fala);
+  } catch (e) {
+    som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
+  }
+  ocupado = false;
 }
 // ---------- o que estão falando sobre X ----------
 async function oQueFalam(assunto, texto) {

@@ -198,3 +198,14 @@ test('o que falam: entende o pedido e devolve o assunto com acento', () => {
     assert.equal(pedidoDeRepercussao(frase), null, frase);
   }
 });
+
+const { pedidoDeGodsEye } = ctx.JarvisComandos;
+
+test("God's Eye: entende o pedido de abrir, do jeito que a voz escreve o nome", () => {
+  for (const frase of ["abre o God's Eye", 'Jarvis, abrir o God’s Eye View', 'abre o gods eye', 'mostra o globo ao vivo', 'abre o olho de deus por favor', 'abre o godseye']) {
+    assert.equal(pedidoDeGodsEye(frase), true, frase);
+  }
+  for (const frase of ["como abro o god's eye?", "abre a nota God's eye", 'abre o globo', "o que é o God's Eye View"]) {
+    assert.equal(pedidoDeGodsEye(frase), false, frase);
+  }
+});

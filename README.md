@@ -40,6 +40,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 🌐 **Pesquisa na web** | Diga ou digite "pesquise: assunto" (ou toque em **Web**). O Jarvis busca na internet pelo próprio Gemini, resume em poucas frases com as fontes numeradas e o botão **Salvar como nota** guarda o resumo e os links em `Pesquisas/`. Não precisa de chave nova. |
 | 📰 **Notícias** | Pergunte "o que está acontecendo no mundo?", "notícias de hoje" ou "notícias sobre o Flamengo". O Jarvis lê as principais manchetes do Google Notícias (Brasil, mundo ou um assunto), numeradas, com o link de cada uma. Depois diga "conta a 2 inteira" (ou toque no número) e ele pesquisa aquela notícia na web e conta os detalhes com as fontes. Enquanto lê, um globo de pontos gira até o lugar de cada notícia. As manchetes e o globo não precisam de chave; o detalhe usa a mesma chave grátis do Gemini. |
 | 💬 **O que estão falando** | Pergunte "o que estão falando sobre o novo iPhone neste mês?" ou "o que a internet acha de X". O Jarvis junta as conversas do último mês no Reddit e no Hacker News (e no YouTube, com chave opcional) e resume o que as pessoas dizem, com cada conversa como fonte. Reddit e Hacker News não pedem chave; o resumo usa a IA que você tiver, e sem IA ele lê as conversas mais comentadas. |
+| 🛰️ **God's Eye View pela voz** | Diga "abre o God's Eye" e o Jarvis abre numa aba nova o [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view), um globo ao vivo com voos, satélites e câmeras públicas. Ele é um programa à parte, de outro autor, que você instala e inicia no seu computador; o Jarvis só abre o endereço dele e avisa se não estiver rodando. |
 | 🎬 **Assistir vídeos e áudios** | Toque em **Vídeo**, arraste um arquivo para a tela ou cole um link do YouTube no chat. O Gemini vê a imagem e ouve o som, e o Jarvis devolve um resumo com os momentos principais e o minuto de cada um (no YouTube, cada minuto abre o vídeo naquele ponto). Tudo vira uma nota em `Vídeos/`, e a conversa continua sobre o vídeo: "em que minuto falaram de preço?", "como eu me saí nessa gravação?". Usa a mesma chave grátis do Gemini. |
 | 🔎 **Perguntar sobre esta nota** | Botão no inspetor do mapa e no editor da nota. Abre uma conversa focada só naquela nota: o Jarvis responde com base nela e avisa quando a nota não fala do assunto. |
 | 🛡️ **Proteção do servidor** | Só ouve em `localhost` por padrão, recusa páginas de outros sites, limita o tamanho dos pedidos e quantas perguntas à IA cabem por minuto, barra caminhos de nota para fora da pasta de memória e manda cabeçalhos de segurança (CSP e outros). |
@@ -134,6 +135,7 @@ Tudo fica no `.env`, que nunca vai para o Git.
 | `JARVIS_LIMITE_IA` | Opcional. Quantas perguntas à IA por minuto, por aparelho (padrão 30). |
 | `JARVIS_ESPERA_IA` | Opcional. Quantos segundos esperar cada IA antes de passar para a próxima (padrão 60). |
 | `YOUTUBE_API_KEY` | Opcional. Chave grátis da YouTube Data API v3 para incluir vídeos do YouTube em "o que estão falando sobre X". Sem ela, ficam Reddit e Hacker News. |
+| `JARVIS_GODS_EYE_URL` | Opcional. Endereço do God's Eye View no seu computador (padrão `http://localhost:4173`). |
 | `JARVIS_NOTICIAS_BRASIL`, `JARVIS_NOTICIAS_MUNDO` | Opcional. Endereço de outro feed RSS para as notícias do Brasil e do mundo (padrão: Google Notícias). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciais OAuth para ler Gmail e Agenda. |
 
@@ -172,6 +174,27 @@ A pesquisa na web usa a busca do Google que já vem no Gemini (Grounding with Go
 - **O que volta**: 3 a 5 frases sobre o que as pessoas dizem, com as conversas citadas como fontes (cada uma abre o post ou o vídeo). Se uma fonte não responder, ele avisa embaixo e segue com as outras. **Salvar como nota** guarda em `Pesquisas/`.
 - **Chave do YouTube**: no [Google Cloud Console](https://console.cloud.google.com/), crie um projeto, ative a **YouTube Data API v3** e crie uma chave de API. A cota grátis dá para umas 100 buscas por dia.
 - O Hacker News é em inglês; assuntos de tecnologia rendem mais lá. O Reddit tem comunidades brasileiras (r/brasil, r/tecnologia).
+
+</details>
+
+<details>
+<summary><b>God's Eye View (programa à parte)</b></summary>
+
+O [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view) é um projeto de código aberto de outro autor (licença MIT): um globo 3D ao vivo com voos, satélites, terremotos e câmeras públicas. Ele não vem junto com o Jarvis. Instale à parte, numa pasta só dele:
+
+1. Instale o **Node.js 24** (24.14 ou mais novo). Ele pede essa versão; o Jarvis continua rodando no Node 20 ou mais novo. Se quiser as duas versões no mesmo computador, use o [nvm-windows](https://github.com/coreybutler/nvm-windows) ou o [fnm](https://github.com/Schniz/fnm).
+2. Num terminal, fora da pasta do Jarvis:
+   ```bash
+   git clone https://github.com/bilawalsidhu/gods-eye-view.git
+   cd gods-eye-view
+   npm ci
+   npm run dev
+   ```
+   Sem terminal, dá para instalar pelo [Pinokio](https://pinokio.co/apps/github-com-bilawalsidhu-gods-eye-view), como o README dele explica.
+3. Ele abre em `http://localhost:4173`. Se usar outra porta (o Pinokio escolhe uma livre), ponha o endereço em `JARVIS_GODS_EYE_URL` no `.env` do Jarvis e reinicie o Jarvis.
+4. Com ele rodando, diga ou digite "abre o God's Eye" (ou "abre o globo ao vivo"). Se o navegador bloquear a aba aberta pela voz, toque no botão **Abrir o God's Eye View** que aparece na conversa.
+
+O God's Eye View funciona sem chave; as chaves dele (Cesium, Google Maps, voz) ficam nele, não no Jarvis. Ele só abre no computador onde está rodando: pelo celular, o endereço `localhost` aponta para o próprio celular.
 
 </details>
 
@@ -282,7 +305,7 @@ Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 npm test
 ```
 
-Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, o diagnóstico da voz, as respostas com fonte, a nota da pesquisa na web, as notícias (leitura do feed, resumo numerado, os pedidos "conta a 2 inteira", o lugar de cada manchete e as contas do globo), o que estão falando sobre um assunto (Reddit, Hacker News e YouTube) e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, o diagnóstico da voz, as respostas com fonte, a nota da pesquisa na web, as notícias (leitura do feed, resumo numerado, os pedidos "conta a 2 inteira", o lugar de cada manchete e as contas do globo), o que estão falando sobre um assunto (Reddit, Hacker News e YouTube), o pedido de abrir o God's Eye View e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
 
 Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo salvo.
 
