@@ -319,7 +319,10 @@ rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
 // notícias: manchetes do Google Notícias (RSS grátis, sem chave) e "conta a 2 inteira" pela pesquisa na web
 rota('POST', '/api/noticias', async ({ req, corpo }) => {
   limitar('web', req);
-  const r = await noticias.manchetes({ regiao: corpo.regiao, assunto: corpo.assunto });
+  const cfg = getConfig();
+  // o globo precisa do lugar de cada notícia: a lista de lugares resolve a maioria, o Gemini (se houver chave) o resto
+  const localizar = cerebro.temGemini() && cfg.globoNoticias ? (titulos) => cerebro.localizarManchetes(titulos, cfg) : null;
+  const r = await noticias.manchetes({ regiao: corpo.regiao, assunto: corpo.assunto }, { localizar });
   let conversa = null;
   try {
     const conv = conversaDe(corpo);

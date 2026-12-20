@@ -1356,7 +1356,7 @@ function pararDeFalar() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   falando = false;
 }
-$('#bStop').onclick = () => { pararDeFalar(); estado(null); };
+$('#bStop').onclick = () => { leituraNoticias++; pararDeFalar(); estado(null); };
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let escutaAtiva = false, rec = null, recUnico = null, esperandoComando = 0;
@@ -1429,6 +1429,7 @@ let conversaAtual = null; // id da conversa guardada no histórico
 let notaFoco = null;      // { id, titulo } quando a conversa é sobre uma nota só
 let midiaFoco = null;     // { titulo, tipo, url, nome } quando a conversa é sobre um vídeo ou áudio
 let noticiasAtuais = null; // a última lista de notícias lida, para "conta a 2 inteira"
+let leituraNoticias = 0;  // muda quando a leitura das notícias, uma a uma, deve parar
 function bolha(quem, texto, classe) {
   const b = $('#bubble'); b.className = 'panel' + (classe ? ' ' + classe : '');
   b.innerHTML = `<small>${esc(quem)}</small><span id="bubbleTxt"></span>`;
@@ -1508,6 +1509,7 @@ function marcarFocoNota() {
 }
 function novaConversa() {
   conversaAtual = null; notaFoco = null; midiaFoco = null; noticiasAtuais = null; historico.length = 0; respostaAtual = null;
+  leituraNoticias++; window.JarvisGlobo?.esconder();
   marcarFocoNota();
 }
 function perguntarSobreNota(id) {
@@ -1539,6 +1541,7 @@ async function comandoDeTela(cmd, texto) {
     else {
       await salvarConfig({ [cmd.chave]: cmd.ligar }).catch(() => {});
       if (cmd.chave === 'maosLivres') atualizarEscuta();
+      if (cmd.chave === 'globoNoticias' && !cmd.ligar) window.JarvisGlobo?.esconder();
     }
   }
   const resposta = window.JarvisComandos.confirmacaoDeTela(cmd, CFG.personalidade);
@@ -1549,6 +1552,7 @@ async function comandoDeTela(cmd, texto) {
 async function perguntar(texto) {
   texto = String(texto || '').trim();
   if (!texto || ocupado) return;
+  leituraNoticias++;
   // "mude para o tema oceano", "ligue o holograma": resolvido na hora, sem a IA
   const cmd = window.JarvisComandos?.comandoDeTela(texto, CFG.palavraAtivacao);
   if (cmd) return comandoDeTela(cmd, texto);
@@ -1564,6 +1568,7 @@ async function perguntar(texto) {
     const k = noticiasAtuais && window.JarvisComandos?.pedidoDeDetalhe(texto, noticiasAtuais.length, CFG.palavraAtivacao);
     if (k) return detalharNoticia(k, texto);
   }
+  window.JarvisGlobo?.esconder(); // outra conversa: o globo das notícias sai da frente
   const web = texto.match(PESQUISA);
   if (web && !notaFoco && !NAS_NOTAS.test(web[1])) return pesquisar(web[1]);
   ocupado = true; pararDeFalar();
@@ -1643,7 +1648,7 @@ async function lerNoticias(pedido, texto) {
     while (historico.length > 20) historico.shift();
     som('pronto');
     estado('falando', 'lendo as notícias…');
-    const fala = falar(r.texto);
+    const fala = lerNoticiasEmPartes(r, ++leituraNoticias);
     await digitar(r.texto);
     const botoes = noticiasAtuais
       ? `<div class="webBtns noticiasBtns"><small>Contar inteira:</small>${noticiasAtuais.map((_, i) => `<button class="btn sm" data-noticia="${i + 1}" title="Contar a notícia ${i + 1} inteira">${i + 1}</button>`).join('')}</div>`
@@ -1657,10 +1662,28 @@ async function lerNoticias(pedido, texto) {
   ocupado = false;
   if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
 }
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Lê a lista uma notícia de cada vez e gira o globo até o lugar de cada uma antes de falar dela.
+ * Para se o usuário tocar em parar ou fizer outro pedido (leituraNoticias muda). Sem o globo, fala tudo de uma vez.
+ */
+async function lerNoticiasEmPartes(r, minha) {
+  const falas = r.falas || [];
+  const comGlobo = CFG.globoNoticias && noticiasAtuais && falas.length === noticiasAtuais.length + 2 && window.JarvisGlobo?.mostrar(noticiasAtuais);
+  if (!comGlobo) return falar(r.texto);
+  await falar(falas[0]);
+  for (let i = 0; i < noticiasAtuais.length; i++) {
+    if (minha !== leituraNoticias) return;
+    window.JarvisGlobo.irPara(i);
+    if (CFG.vozAtiva) await falar(falas[i + 1]); else await pausa(3200);
+  }
+  if (minha === leituraNoticias) await falar(falas[falas.length - 1]);
+}
 /** "Conta a 2 inteira": pesquisa a notícia na web e resume com as fontes. */
 async function detalharNoticia(k, texto) {
   const n = noticiasAtuais?.[k - 1];
   if (!n || ocupado) return;
+  if (window.JarvisGlobo?.visivel()) window.JarvisGlobo.irPara(k - 1);
   ocupado = true; pararDeFalar();
   bolha('Você', texto, 'me'); som('enviar');
   estado('pensando', `pesquisando a notícia ${k}…`);
@@ -2237,6 +2260,7 @@ $$('[data-cfg]').forEach((el) => {
     if (el.type === 'checkbox') el.checked = !!CFG[k];
     else if (CFG[k] != null && String(CFG[k]) !== el.value) el.value = CFG[k];
     if (k === 'maosLivres' || k === 'palavraAtivacao') atualizarEscuta();
+    if (k === 'globoNoticias' && !CFG.globoNoticias) window.JarvisGlobo?.esconder();
   });
 });
 $('#bVerAbertura').onclick = () => abrirAbertura();
