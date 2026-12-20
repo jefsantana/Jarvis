@@ -38,6 +38,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 📌 **Respostas com fonte** | Quando a resposta vem das suas notas, cada parte mostra o número da nota de onde saiu e, embaixo, os botões com os nomes das notas. As notas citadas acendem juntas no mapa e um clique voa até a nota. Se nenhuma nota responde, ele diz que não achou em vez de inventar. |
 | 💬 **Histórico de conversas** | Aba **Conversas** com as conversas antigas, da mais recente para a mais antiga. Dá para abrir e continuar de onde parou, recolher ou ver as mensagens, apagar uma ou apagar todas. Fica só neste computador, em `data/conversas.json`. |
 | 🌐 **Pesquisa na web** | Diga ou digite "pesquise: assunto" (ou toque em **Web**). O Jarvis busca na internet pelo próprio Gemini, resume em poucas frases com as fontes numeradas e o botão **Salvar como nota** guarda o resumo e os links em `Pesquisas/`. Não precisa de chave nova. |
+| 📰 **Notícias** | Pergunte "o que está acontecendo no mundo?", "notícias de hoje" ou "notícias sobre o Flamengo". O Jarvis lê as principais manchetes do Google Notícias (Brasil, mundo ou um assunto), numeradas, com o link de cada uma. Depois diga "conta a 2 inteira" (ou toque no número) e ele pesquisa aquela notícia na web e conta os detalhes com as fontes. As manchetes não precisam de chave; o detalhe usa a mesma chave grátis do Gemini. |
 | 🎬 **Assistir vídeos e áudios** | Toque em **Vídeo**, arraste um arquivo para a tela ou cole um link do YouTube no chat. O Gemini vê a imagem e ouve o som, e o Jarvis devolve um resumo com os momentos principais e o minuto de cada um (no YouTube, cada minuto abre o vídeo naquele ponto). Tudo vira uma nota em `Vídeos/`, e a conversa continua sobre o vídeo: "em que minuto falaram de preço?", "como eu me saí nessa gravação?". Usa a mesma chave grátis do Gemini. |
 | 🔎 **Perguntar sobre esta nota** | Botão no inspetor do mapa e no editor da nota. Abre uma conversa focada só naquela nota: o Jarvis responde com base nela e avisa quando a nota não fala do assunto. |
 | 🛡️ **Proteção do servidor** | Só ouve em `localhost` por padrão, recusa páginas de outros sites, limita o tamanho dos pedidos e quantas perguntas à IA cabem por minuto, barra caminhos de nota para fora da pasta de memória e manda cabeçalhos de segurança (CSP e outros). |
@@ -50,7 +51,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 📅 **Gmail e Agenda** | Lê os compromissos do dia e os e-mails não lidos. Nunca envia, apaga ou muda nada. |
 | 📱 **Celular** | Abre pela rede Wi-Fi de casa, protegido por PIN. |
 | 🎨 **Temas de cor** | Padrão (verde), Oceano, Aurora e Lagoa. Todos usam o mesmo fundo preto; muda só a cor de destaque do anel, das respostas e do mapa. Troque nos botões embaixo do anel, em Ajustes > Aparência ou pedindo: "mude para o tema Oceano". |
-| ⌨️ **Atalhos** | Barra embaixo do chat com Falar, Web, Vídeo, Nova nota, Lembrete, Bom dia e Tela cheia. |
+| ⌨️ **Atalhos** | Barra embaixo do chat com Falar, Web, Vídeo, Nova nota, Lembrete, Bom dia e Tela cheia. Embaixo dela, frases prontas como "bom dia" e "notícias do mundo". |
 | 🛰️ **Modos** | Painel à direita do anel: **Câmera** (só liga quando você pede, mostra uma prévia e não grava nem envia nada), **Holograma** (efeito no anel e no mapa), **Foco** (esconde os painéis e deixa só o mapa e o anel; Esc sai) e **Reflexos** (brilho extra). No celular, abra pelo atalho Modos. Também dá para pedir falando ou digitando: "ligue o holograma", "desliga os pulsos", "sair do modo foco", "desligue a voz". Esses pedidos são resolvidos na hora, sem gastar a IA. |
 
 ## Demonstração online
@@ -58,7 +59,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 Em **[jefsantana.github.io/Jarvis](https://jefsantana.github.io/Jarvis/)** dá para ver o Jarvis rodando sem instalar nada: o mapa 3D e o 2D, os temas, os modos, as notas, os lembretes, as contas, as skills e o chat.
 
 - O chat responde a partir das notas de exemplo, sem IA de verdade. "Bom dia", "lembre-me de..." e "anota: ..." funcionam como no modo local.
-- A agenda e os e-mails da tela **Hoje** são de exemplo. A pesquisa na web e o assistir vídeos ficam desligados, e a voz usa a do próprio navegador.
+- A agenda e os e-mails da tela **Hoje** são de exemplo. A pesquisa na web, as notícias e o assistir vídeos ficam desligados, e a voz usa a do próprio navegador.
 - O que você muda fica só no seu navegador. O botão **Recomeçar**, na barra de cima, volta às notas de exemplo.
 - Nenhuma chave, nenhum dado pessoal e nada da pasta `memoria/` entra na demonstração.
 
@@ -131,6 +132,7 @@ Tudo fica no `.env`, que nunca vai para o Git.
 | `JARVIS_DADOS` | Opcional. Pasta das configurações e do histórico de conversas (padrão `data/`). |
 | `JARVIS_LIMITE_IA` | Opcional. Quantas perguntas à IA por minuto, por aparelho (padrão 30). |
 | `JARVIS_ESPERA_IA` | Opcional. Quantos segundos esperar cada IA antes de passar para a próxima (padrão 60). |
+| `JARVIS_NOTICIAS_BRASIL`, `JARVIS_NOTICIAS_MUNDO` | Opcional. Endereço de outro feed RSS para as notícias do Brasil e do mundo (padrão: Google Notícias). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciais OAuth para ler Gmail e Agenda. |
 
 O modelo do Gemini é escolhido em Configurações. O padrão, `gemini-3.5-flash-lite`, é o de maior limite grátis.
@@ -146,6 +148,16 @@ A pesquisa na web usa a busca do Google que já vem no Gemini (Grounding with Go
 - Depois do resumo, pergunte normalmente: a conversa fica presa ao vídeo até você tocar no × da faixa "Conversando sobre o vídeo" ou abrir uma conversa nova. Reabrir a conversa em **Conversas** continua de onde parou.
 - O arquivo enviado fica guardado no Gemini por 2 dias; depois disso, para perguntar de novo, é só mandar o arquivo outra vez. Links do YouTube não expiram.
 - No plano grátis do Gemini, dá para assistir até 8 horas de YouTube por dia.
+
+</details>
+
+<details>
+<summary><b>Notícias</b></summary>
+
+- **Pedir**: "o que está acontecendo no mundo?", "o que está acontecendo no Brasil?", "quais são as notícias de hoje", "manchetes do dia", "notícias sobre inteligência artificial". Sem dizer onde, ele traz os destaques do Brasil. Também tem a frase pronta **notícias do mundo** embaixo do chat.
+- **Ouvir**: ele fala as 5 principais manchetes, numeradas ("Primeira: …"). Na tela, cada uma aparece numa linha com o nome do jornal, que abre a notícia original.
+- **Detalhar**: diga "conta a 2 inteira", "fala mais da terceira", "detalha a última" ou toque no número em **Contar inteira**. Ele pesquisa a notícia na web e conta o contexto em poucas frases, com as fontes. **Salvar como nota** guarda em `Pesquisas/`.
+- As manchetes vêm do RSS do Google Notícias, grátis e sem chave. Para usar outro jornal, ponha o endereço do RSS em `JARVIS_NOTICIAS_BRASIL` ou `JARVIS_NOTICIAS_MUNDO`.
 
 </details>
 
@@ -214,6 +226,7 @@ jarvis/
 │   ├── cerebro.js       contexto, IA com reservas, ferramentas, pesquisa na web e modo local
 │   ├── fontes.js        marcas [1] das respostas e nota da pesquisa na web
 │   ├── midia.js         assistir vídeos e áudios (arquivo ou YouTube) com o Gemini
+│   ├── noticias.js      manchetes do Google Notícias (RSS) e o resumo falado e numerado
 │   ├── historico.js     histórico de conversas em data/conversas.json
 │   ├── seguranca.js     cabeçalhos, limites de tamanho e de uso, origem dos pedidos
 │   ├── vault.js         notas .md, mapa, lembretes, contas e skills
@@ -237,6 +250,7 @@ jarvis/
 - Suas notas ficam em `memoria/`, que está no `.gitignore`. Nada do que você escreve vai para o GitHub.
 - O histórico de conversas fica em `data/conversas.json`, também fora do Git. Apague em **Conversas** > **Apagar todas as conversas**.
 - Na pesquisa na web, só a frase que você pesquisou vai para o Gemini, nunca as suas notas.
+- Nas notícias, o Jarvis só baixa o feed de manchetes (com o assunto, se você disser um). Ao detalhar, só o título e o jornal da notícia vão para o Gemini.
 - Ao assistir um vídeo, só o arquivo (ou o link do YouTube) e as suas perguntas sobre ele vão para o Gemini, nunca as suas notas. O arquivo passa por uma pasta temporária do computador e é apagado logo depois; no Gemini, ele some sozinho em 2 dias.
 - Chaves ficam só no `.env`, que também está no `.gitignore`.
 - O Google é acessado só para leitura. A cada pergunta, a IA recebe a nota Perfil, as skills ativas, os lembretes e contas próximos e as notas parecidas com a pergunta, e não a pasta inteira.
@@ -249,7 +263,7 @@ Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 npm test
 ```
 
-Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, o diagnóstico da voz, as respostas com fonte, a nota da pesquisa na web e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, o diagnóstico da voz, as respostas com fonte, a nota da pesquisa na web, as notícias (leitura do feed, resumo numerado e os pedidos "conta a 2 inteira") e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
 
 Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo salvo.
 

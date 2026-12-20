@@ -218,6 +218,37 @@ test('pesquisa: sem chave do Gemini avisa em vez de quebrar', async () => {
   assert.match(r.json.erro, /GEMINI_API_KEY/);
 });
 
+// ---------- notícias ----------
+test('notícias: lê as manchetes, numera e guarda a conversa', async () => {
+  const original = globalThis.fetch;
+  let pedido;
+  globalThis.fetch = async (url) => {
+    pedido = String(url);
+    return new Response('<rss><item><title>Chuva no litoral - G1</title><link>https://g1.com/a</link><source>G1</source></item><item><title>Orçamento aprovado - Folha</title><link>https://folha.com/b</link><source>Folha</source></item></rss>', { status: 200 });
+  };
+  try {
+    const r = await pedir('POST', '/api/noticias', { corpo: { regiao: 'mundo', pedido: 'o que está acontecendo no mundo?' } });
+    assert.equal(r.status, 200);
+    assert.match(pedido, /topic\/WORLD/);
+    assert.equal(r.json.itens.length, 2);
+    assert.match(r.json.texto, /Primeira: Chuva no litoral\. Segunda: Orçamento aprovado\./);
+    assert.deepEqual(r.json.fontes.map((f) => f.url), ['https://g1.com/a', 'https://folha.com/b']);
+    assert.ok(r.json.conversa, 'a lista fica no histórico');
+    const conv = await pedir('GET', '/api/conversas/' + r.json.conversa);
+    assert.equal(conv.json.mensagens[0].texto, 'o que está acontecendo no mundo?');
+  } finally { globalThis.fetch = original; }
+});
+
+test('notícias: sem chave do Gemini, "conta a 2 inteira" mostra a manchete e o link', async () => {
+  const r = await pedir('POST', '/api/noticias/detalhe', { corpo: { numero: 2, titulo: 'Orçamento aprovado', fonte: 'Folha', link: 'https://folha.com/b' } });
+  assert.equal(r.status, 200);
+  assert.match(r.json.texto, /^Orçamento aprovado, de Folha\. .*GEMINI_API_KEY/);
+  assert.deepEqual(r.json.fontes, [{ titulo: 'Folha', url: 'https://folha.com/b' }]);
+  assert.equal(r.json.consulta, 'Notícia: Orçamento aprovado');
+  const vazio = await pedir('POST', '/api/noticias/detalhe', { corpo: { titulo: '   ' } });
+  assert.equal(vazio.status, 400);
+});
+
 test('pesquisa: salvar como nota cria a nota em Pesquisas com as fontes', async () => {
   const corpo = {
     consulta: 'melhor época para plantar tomate',

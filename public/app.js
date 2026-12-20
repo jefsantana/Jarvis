@@ -1428,6 +1428,7 @@ let ocupado = false;
 let conversaAtual = null; // id da conversa guardada no histórico
 let notaFoco = null;      // { id, titulo } quando a conversa é sobre uma nota só
 let midiaFoco = null;     // { titulo, tipo, url, nome } quando a conversa é sobre um vídeo ou áudio
+let noticiasAtuais = null; // a última lista de notícias lida, para "conta a 2 inteira"
 function bolha(quem, texto, classe) {
   const b = $('#bubble'); b.className = 'panel' + (classe ? ' ' + classe : '');
   b.innerHTML = `<small>${esc(quem)}</small><span id="bubbleTxt"></span>`;
@@ -1448,7 +1449,7 @@ const linkWeb = (url) => (/^https?:\/\//i.test(String(url || '')) ? String(url) 
 function htmlComFontes(r, web) {
   const fontes = r.fontes || [];
   const corpo = (r.partes && r.partes.length ? r.partes : [{ texto: r.texto, fontes: [] }]).map((p) =>
-    esc(p.texto) + (p.fontes || []).filter((i) => fontes[i]).map((i) => `<sup class="cit" data-fonte="${i}" title="${esc(fontes[i].titulo)}">${i + 1}</sup>`).join('')).join(' ');
+    esc(p.texto) + (p.fontes || []).filter((i) => fontes[i]).map((i) => `<sup class="cit" data-fonte="${i}" title="${esc(fontes[i].titulo)}">${i + 1}</sup>`).join('')).join(r.lista ? '<br>' : ' ');
   const chips = fontes.map((f, i) => {
     const url = web && linkWeb(f.url);
     return url
@@ -1458,14 +1459,16 @@ function htmlComFontes(r, web) {
   return `<span id="bubbleTxt">${corpo}</span>` + (chips ? `<div class="fontes"><small>${web ? 'Fontes na web' : 'Tirado das notas'}</small>${chips}</div>` : '');
 }
 let respostaAtual = null;
-function mostrarComFontes(r, web) {
+function mostrarComFontes(r, web, rotulo = 'pesquisa na web', extra = '') {
   respostaAtual = { ...r, web: !!web };
   const b = $('#bubble'); b.className = 'panel';
-  b.innerHTML = `<small>${esc(CFG.nome || 'Jarvis')}${web ? ' · pesquisa na web' : ''}</small>` + htmlComFontes(r, web) +
+  b.innerHTML = `<small>${esc(CFG.nome || 'Jarvis')}${web ? ' · ' + esc(rotulo) : ''}</small>` + htmlComFontes(r, web) + extra +
     (web ? '<div class="webBtns"><button class="btn sm" id="bSalvarPesquisa">Salvar como nota</button></div>' : '');
   if (web) $('#bSalvarPesquisa').onclick = salvarPesquisa;
 }
 $('#bubble').addEventListener('click', (e) => {
+  const nt = e.target.closest('[data-noticia]');
+  if (nt) { const k = Number(nt.dataset.noticia); detalharNoticia(k, `Conta a ${k} inteira`); return; }
   const el = e.target.closest('[data-fonte]');
   if (!el || !respostaAtual || respostaAtual.web) return;
   const f = respostaAtual.fontes?.[Number(el.dataset.fonte)];
@@ -1501,10 +1504,10 @@ function marcarFocoNota() {
   if (foco) { $('#focoRot').textContent = notaFoco ? 'a nota' : 'o vídeo'; $('#focoNome').textContent = foco.titulo; }
   ask.placeholder = notaFoco ? `Pergunte sobre a nota ${notaFoco.titulo}…`
     : midiaFoco ? `Pergunte sobre o vídeo ${midiaFoco.titulo}…`
-    : 'Pergunte · “lembre-me…” · “bom dia” · “anota: …” · “pesquise: …” · link do YouTube';
+    : 'Pergunte · “lembre-me…” · “bom dia” · “notícias” · “pesquise: …” · link do YouTube';
 }
 function novaConversa() {
-  conversaAtual = null; notaFoco = null; midiaFoco = null; historico.length = 0; respostaAtual = null;
+  conversaAtual = null; notaFoco = null; midiaFoco = null; noticiasAtuais = null; historico.length = 0; respostaAtual = null;
   marcarFocoNota();
 }
 function perguntarSobreNota(id) {
@@ -1553,6 +1556,14 @@ async function perguntar(texto) {
   const yt = linkYoutube(texto);
   if (yt) return assistirYoutube(yt);
   if (/^(?:assist[ae]|assistir)\s*:?\s*$/i.test(texto)) { $('#fMidia').click(); return; }
+  if (!notaFoco && !midiaFoco) {
+    // "o que está acontecendo no mundo?", "notícias sobre ...": as manchetes, numeradas
+    const pn = window.JarvisComandos?.pedidoDeNoticias(texto, CFG.palavraAtivacao);
+    if (pn) return lerNoticias(pn, texto);
+    // depois da lista: "conta a 2 inteira", "fala mais da terceira"
+    const k = noticiasAtuais && window.JarvisComandos?.pedidoDeDetalhe(texto, noticiasAtuais.length, CFG.palavraAtivacao);
+    if (k) return detalharNoticia(k, texto);
+  }
   const web = texto.match(PESQUISA);
   if (web && !notaFoco && !NAS_NOTAS.test(web[1])) return pesquisar(web[1]);
   ocupado = true; pararDeFalar();
@@ -1609,6 +1620,61 @@ async function pesquisar(consulta) {
     const fala = falar(r.texto);
     await digitar(r.texto);
     mostrarComFontes(r, true);
+    await fala;
+    estado(null);
+  } catch (e) {
+    som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
+  }
+  ocupado = false;
+  if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
+}
+// ---------- notícias ----------
+/** Lê as principais manchetes (Brasil, mundo ou um assunto), numeradas, com o link de cada uma. */
+async function lerNoticias(pedido, texto) {
+  if (ocupado) return;
+  ocupado = true; pararDeFalar();
+  bolha('Você', texto, 'me'); som('enviar');
+  estado('pensando', 'lendo as manchetes…');
+  try {
+    const r = await comEspera(api('/noticias', { method: 'POST', body: { regiao: pedido.regiao, assunto: pedido.assunto, pedido: texto, conversa: conversaAtual } }), 'noticias');
+    if (r.conversa) conversaAtual = r.conversa;
+    noticiasAtuais = r.itens?.length ? r.itens : null;
+    historico.push({ quem: 'eu', texto }, { quem: 'jarvis', texto: r.texto });
+    while (historico.length > 20) historico.shift();
+    som('pronto');
+    estado('falando', 'lendo as notícias…');
+    const fala = falar(r.texto);
+    await digitar(r.texto);
+    const botoes = noticiasAtuais
+      ? `<div class="webBtns noticiasBtns"><small>Contar inteira:</small>${noticiasAtuais.map((_, i) => `<button class="btn sm" data-noticia="${i + 1}" title="Contar a notícia ${i + 1} inteira">${i + 1}</button>`).join('')}</div>`
+      : '';
+    mostrarComFontes(r, true, 'notícias', botoes);
+    await fala;
+    estado(null);
+  } catch (e) {
+    som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
+  }
+  ocupado = false;
+  if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
+}
+/** "Conta a 2 inteira": pesquisa a notícia na web e resume com as fontes. */
+async function detalharNoticia(k, texto) {
+  const n = noticiasAtuais?.[k - 1];
+  if (!n || ocupado) return;
+  ocupado = true; pararDeFalar();
+  bolha('Você', texto, 'me'); som('enviar');
+  estado('pensando', `pesquisando a notícia ${k}…`);
+  try {
+    const r = await comEspera(api('/noticias/detalhe', { method: 'POST', body: { ...n, numero: k, pedido: texto, conversa: conversaAtual } }), 'web');
+    if (r.conversa) conversaAtual = r.conversa;
+    historico.push({ quem: 'eu', texto }, { quem: 'jarvis', texto: r.texto });
+    while (historico.length > 20) historico.shift();
+    if (r.ia) mostrarIA(r.ia);
+    som('pronto');
+    estado('falando', `contando a notícia ${k}…`);
+    const fala = falar(r.texto);
+    await digitar(r.texto);
+    mostrarComFontes(r, true, `notícia ${k}`);
     await fala;
     estado(null);
   } catch (e) {
