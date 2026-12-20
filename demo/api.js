@@ -230,6 +230,7 @@ rota('POST', '/api/repercussao', async () => {
   await espera(300);
   throw erro(400, 'Na demonstração não dá para ver o que estão falando na internet. Instalado no seu computador, eu olho o Reddit, o Hacker News e o YouTube do último mês e resumo as conversas.');
 });
+rota('GET', '/api/godseye', () => ({ url: 'http://localhost:4173/', aberto: false, demo: true }));
 rota('POST', '/api/pesquisa/salvar', ({ corpo }) => {
   const consulta = String(corpo.consulta || '').trim().slice(0, 500);
   if (!consulta) throw erro(400, 'Falta o assunto da pesquisa');

@@ -365,6 +365,26 @@ rota('POST', '/api/repercussao', async ({ req, corpo }) => {
   } catch { /* segue sem histórico */ }
   return { ...r, conversa };
 });
+// God's Eye View: programa à parte (globo ao vivo com voos e satélites). O Jarvis só abre, se ele estiver rodando.
+const GODS_EYE_PADRAO = 'http://localhost:4173';
+export function enderecoGodsEye() {
+  const env = (process.env.JARVIS_GODS_EYE_URL || '').trim();
+  try {
+    const u = new URL(env || GODS_EYE_PADRAO);
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
+  } catch { /* endereço inválido: usa o padrão */ }
+  return new URL(GODS_EYE_PADRAO).href;
+}
+rota('GET', '/api/godseye', async () => {
+  const url = enderecoGodsEye();
+  let aberto = false;
+  try {
+    const r = await fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(2500) });
+    aberto = r.status > 0 && r.status < 500;
+    r.body?.cancel?.().catch?.(() => {});
+  } catch { /* não está rodando */ }
+  return { url, aberto };
+});
 rota('GET', '/api/vozes', () => listarVozes());
 rota('GET', '/api/modelos', () => cerebro.listarModelos());
 

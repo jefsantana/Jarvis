@@ -172,6 +172,15 @@
     return fim >= n ? palavras.slice(fim - n, fim).join(' ') : assunto;
   }
 
+  // "abre o God's Eye", "abrir o God's Eye View", "abre o olho de deus": o programa à parte, se estiver rodando.
+  // O reconhecimento de voz escreve o nome de vários jeitos ("gods eye", "god's eye", "godseye").
+  const RE_GODS_EYE = /^(?:abre|abra|abrir|mostra|mostre|mostrar|liga|ligue|ligar|inicia|inicie|iniciar|chama|chame|bota|coloca|coloque|vai para|vamos para|me leva para)(?: o| a| no| na)? (?:god ?'? ?s ?eye(?: view)?|god eye(?: view)?|godseye(?: view)?|olho de deus|globo ao vivo|globo dos voos)$/;
+  /** Entende o pedido de abrir o God's Eye View. Devolve true ou false. */
+  function pedidoDeGodsEye(texto, palavraAtivacao = 'jarvis') {
+    const t = limparPedido(String(texto || '').replace(/[’`´]/g, "'"), palavraAtivacao);
+    return RE_GODS_EYE.test(t);
+  }
+
   const NUMEROS = {
     um: 1, uma: 1, primeira: 1, primeiro: 1, dois: 2, duas: 2, segunda: 2, segundo: 2, tres: 3, terceira: 3, terceiro: 3,
     quatro: 4, quarta: 4, quarto: 4, cinco: 5, quinta: 5, quinto: 5, seis: 6, sexta: 6, sexto: 6,
@@ -241,7 +250,7 @@
     return L;
   }
 
-  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela, pedidoDeNoticias, pedidoDeDetalhe, pedidoDeRepercussao, explicarErroEscuta, montarDiagnostico };
+  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela, pedidoDeNoticias, pedidoDeDetalhe, pedidoDeRepercussao, pedidoDeGodsEye, explicarErroEscuta, montarDiagnostico };
   if (typeof window !== 'undefined') window.JarvisComandos = api;
   if (typeof globalThis !== 'undefined') globalThis.JarvisComandos = api;
 })();
