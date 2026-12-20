@@ -1561,6 +1561,9 @@ async function perguntar(texto) {
   if (yt) return assistirYoutube(yt);
   if (/^(?:assist[ae]|assistir)\s*:?\s*$/i.test(texto)) { $('#fMidia').click(); return; }
   if (!notaFoco && !midiaFoco) {
+    // "o que estão falando sobre X neste mês?": Reddit, Hacker News e YouTube, resumidos
+    const rep = window.JarvisComandos?.pedidoDeRepercussao(texto, CFG.palavraAtivacao);
+    if (rep) { window.JarvisGlobo?.esconder(); return oQueFalam(rep, texto); }
     // "o que está acontecendo no mundo?", "notícias sobre ...": as manchetes, numeradas
     const pn = window.JarvisComandos?.pedidoDeNoticias(texto, CFG.palavraAtivacao);
     if (pn) return lerNoticias(pn, texto);
@@ -1698,6 +1701,32 @@ async function detalharNoticia(k, texto) {
     const fala = falar(r.texto);
     await digitar(r.texto);
     mostrarComFontes(r, true, `notícia ${k}`);
+    await fala;
+    estado(null);
+  } catch (e) {
+    som('erro'); bolha(CFG.nome || 'Jarvis', e.message, 'err'); estado(null);
+  }
+  ocupado = false;
+  if (viewAtual === 'conversas' && !app.classList.contains('sideclosed')) carregarConversas();
+}
+// ---------- o que estão falando sobre X ----------
+async function oQueFalam(assunto, texto) {
+  if (ocupado) return;
+  ocupado = true; pararDeFalar();
+  bolha('Você', texto, 'me'); som('enviar');
+  estado('pensando', 'lendo as conversas do último mês…');
+  try {
+    const r = await comEspera(api('/repercussao', { method: 'POST', body: { assunto, pedido: texto, conversa: conversaAtual } }), 'falatorio');
+    if (r.conversa) conversaAtual = r.conversa;
+    historico.push({ quem: 'eu', texto }, { quem: 'jarvis', texto: r.texto });
+    while (historico.length > 20) historico.shift();
+    if (r.ia) mostrarIA(r.ia);
+    som('pronto');
+    estado('falando', `resumindo ${r.fontes.length} conversa${r.fontes.length === 1 ? '' : 's'}…`);
+    const fala = falar(r.texto);
+    await digitar(r.texto);
+    const avisos = r.avisos?.length ? `<div class="hint avisosWeb">${r.avisos.map(esc).join(' ')}</div>` : '';
+    mostrarComFontes(r, true, `o que falam: ${(r.usadas || []).join(', ') || 'internet'}`, avisos);
     await fala;
     estado(null);
   } catch (e) {

@@ -14,10 +14,11 @@ import * as google from './lib/google.js';
 import * as cerebro from './lib/cerebro.js';
 import * as midia from './lib/midia.js';
 import * as noticias from './lib/noticias.js';
+import * as repercussao from './lib/repercussao.js';
 import { getConfig, setConfig, PERSONALIDADES } from './lib/config.js';
 import { falar, listarVozes } from './lib/tts.js';
 import { criarHistorico } from './lib/historico.js';
-import { notaDaPesquisa } from './lib/fontes.js';
+import { notaDaPesquisa, extrairFontes } from './lib/fontes.js';
 import { aplicarCabecalhos, hostPermitido, origemPermitida, lerCorpo, criarLimite, erro, textosIguais, tokenDoPin, conferirCookiePin } from './lib/seguranca.js';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -351,6 +352,18 @@ rota('POST', '/api/noticias/detalhe', async ({ req, corpo }) => {
     conversa = historico.acrescentar(conv?.id, [{ quem: 'eu', texto: String(corpo.pedido || consulta).slice(0, 500) }, { quem: 'jarvis', texto: r.texto, fontes: r.fontes, partes: r.partes, web: true }], { titulo: consulta }).id;
   } catch { /* segue sem histórico */ }
   return { ...r, consulta, noticia: n, conversa };
+});
+// "o que estão falando sobre X neste mês?": Reddit, Hacker News e (com chave) YouTube, resumidos pela IA
+rota('POST', '/api/repercussao', async ({ req, corpo }) => {
+  limitar('web', req);
+  const cfg = getConfig();
+  const r = await repercussao.oQueFalam(corpo.assunto, { escrever: cerebro.temChave() ? (sys, pedido) => cerebro.escreverTexto(sys, pedido, cfg) : null, extrair: extrairFontes });
+  let conversa = null;
+  try {
+    const conv = conversaDe(corpo);
+    conversa = historico.acrescentar(conv?.id, [{ quem: 'eu', texto: String(corpo.pedido || r.consulta).slice(0, 500) }, { quem: 'jarvis', texto: r.texto, fontes: r.fontes, partes: r.partes, web: true }], { titulo: r.consulta }).id;
+  } catch { /* segue sem histórico */ }
+  return { ...r, conversa };
 });
 rota('GET', '/api/vozes', () => listarVozes());
 rota('GET', '/api/modelos', () => cerebro.listarModelos());

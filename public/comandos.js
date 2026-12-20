@@ -29,6 +29,11 @@
       amigo: ['Deixa eu ver as notícias.', 'Vou dar uma olhada nas manchetes.'],
       objetivo: ['Lendo as manchetes.', 'Buscando as notícias.'],
     },
+    falatorio: {
+      mordomo: ['Vendo o que estão dizendo, senhor.', 'Consultando as conversas.', 'Um momento, leio os comentários.'],
+      amigo: ['Deixa eu ver o que o pessoal tá falando.', 'Vou dar uma olhada nas conversas.'],
+      objetivo: ['Lendo as conversas.', 'Consultando as fontes.'],
+    },
     video: {
       mordomo: ['Assistindo ao vídeo, senhor. Pode levar alguns minutos.'],
       amigo: ['Vou assistir aqui, pode levar uns minutinhos.'],
@@ -143,6 +148,30 @@
     return null;
   }
 
+  // "o que estão falando sobre X neste mês?", "o que a internet acha de X", "repercussão de X"
+  const RE_FALANDO = /^(?:e )?o que (?:(?:o pessoal|a galera|as pessoas|a internet|o povo|a turma) )?(?:esta|estao|ta|tao|anda|andam|tem|vem)? ?(?:falando|dizendo|comentando|achando)(?: na internet| nas redes| por ai)? (?:sobre|de|do|da|dos|das) (.+)$/;
+  const RE_ACHA = /^o que (?:a internet|o pessoal|a galera|as pessoas|o povo) (?:acha|pensa|fala|diz|comenta)(?: na internet)? (?:sobre|de|do|da|dos|das) (.+)$/;
+  const RE_FALAM = /^o que (?:falam|dizem|comentam|acham)(?: na internet| nas redes| por ai)? (?:sobre|de|do|da|dos|das) (.+)$/;
+  const RE_REPERCUSSAO = /^(?:qual (?:e )?a |a )?repercussao (?:sobre|de|do|da|dos|das) (.+)$/;
+  const PERIODO = / (?:neste|nesse|nesta|nessa|este|esse|esta|essa|no ultimo|na ultima|nos ultimos|do ultimo|deste|desse|desta|dessa) (?:mes|30 dias|semana|dias)$| (?:ultimamente|agora|hoje|recentemente|na internet|nas redes)$/;
+
+  /** Entende "o que estão falando sobre X". Devolve o assunto como foi dito (com acento) ou null. */
+  function pedidoDeRepercussao(texto, palavraAtivacao = 'jarvis') {
+    const t = limparPedido(texto, palavraAtivacao);
+    if (!t || t.split(' ').length > 16) return null;
+    const m = t.match(RE_FALANDO) || t.match(RE_ACHA) || t.match(RE_FALAM) || t.match(RE_REPERCUSSAO);
+    if (!m) return null;
+    let assunto = m[1];
+    for (let i = 0; i < 3 && PERIODO.test(' ' + assunto); i++) assunto = (' ' + assunto).replace(PERIODO, '').trim();
+    // "o que estão falando de mim" ou "de você" não é assunto da internet
+    if (!assunto || /^(mim|voce|nos|isso|isto|ela|ele|eles|elas)$/.test(assunto) || assunto.split(' ').length > 8) return null;
+    // devolve o assunto como foi dito, com acento: as palavras da frase original antes do período tirado do fim
+    const palavras = String(texto).replace(/[?¿!.,;:]+/g, ' ').trim().split(/\s+/);
+    const n = assunto.split(' ').length, sobra = m[1].split(' ').length - n;
+    const fim = palavras.length - sobra;
+    return fim >= n ? palavras.slice(fim - n, fim).join(' ') : assunto;
+  }
+
   const NUMEROS = {
     um: 1, uma: 1, primeira: 1, primeiro: 1, dois: 2, duas: 2, segunda: 2, segundo: 2, tres: 3, terceira: 3, terceiro: 3,
     quatro: 4, quarta: 4, quarto: 4, cinco: 5, quinta: 5, quinto: 5, seis: 6, sexta: 6, sexto: 6,
@@ -212,7 +241,7 @@
     return L;
   }
 
-  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela, pedidoDeNoticias, pedidoDeDetalhe, explicarErroEscuta, montarDiagnostico };
+  const api = { ESPERA, fraseDeEspera, comandoDeTela, confirmacaoDeTela, pedidoDeNoticias, pedidoDeDetalhe, pedidoDeRepercussao, explicarErroEscuta, montarDiagnostico };
   if (typeof window !== 'undefined') window.JarvisComandos = api;
   if (typeof globalThis !== 'undefined') globalThis.JarvisComandos = api;
 })();
