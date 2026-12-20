@@ -38,7 +38,7 @@ Ele lembra compromissos, avisa contas que vão vencer, lê sua agenda e seus e-m
 | 📌 **Respostas com fonte** | Quando a resposta vem das suas notas, cada parte mostra o número da nota de onde saiu e, embaixo, os botões com os nomes das notas. As notas citadas acendem juntas no mapa e um clique voa até a nota. Se nenhuma nota responde, ele diz que não achou em vez de inventar. |
 | 💬 **Histórico de conversas** | Aba **Conversas** com as conversas antigas, da mais recente para a mais antiga. Dá para abrir e continuar de onde parou, recolher ou ver as mensagens, apagar uma ou apagar todas. Fica só neste computador, em `data/conversas.json`. |
 | 🌐 **Pesquisa na web** | Diga ou digite "pesquise: assunto" (ou toque em **Web**). O Jarvis busca na internet pelo próprio Gemini, resume em poucas frases com as fontes numeradas e o botão **Salvar como nota** guarda o resumo e os links em `Pesquisas/`. Não precisa de chave nova. |
-| 📰 **Notícias** | Pergunte "o que está acontecendo no mundo?", "notícias de hoje" ou "notícias sobre o Flamengo". O Jarvis lê as principais manchetes do Google Notícias (Brasil, mundo ou um assunto), numeradas, com o link de cada uma. Depois diga "conta a 2 inteira" (ou toque no número) e ele pesquisa aquela notícia na web e conta os detalhes com as fontes. As manchetes não precisam de chave; o detalhe usa a mesma chave grátis do Gemini. |
+| 📰 **Notícias** | Pergunte "o que está acontecendo no mundo?", "notícias de hoje" ou "notícias sobre o Flamengo". O Jarvis lê as principais manchetes do Google Notícias (Brasil, mundo ou um assunto), numeradas, com o link de cada uma. Depois diga "conta a 2 inteira" (ou toque no número) e ele pesquisa aquela notícia na web e conta os detalhes com as fontes. Enquanto lê, um globo de pontos gira até o lugar de cada notícia. As manchetes e o globo não precisam de chave; o detalhe usa a mesma chave grátis do Gemini. |
 | 🎬 **Assistir vídeos e áudios** | Toque em **Vídeo**, arraste um arquivo para a tela ou cole um link do YouTube no chat. O Gemini vê a imagem e ouve o som, e o Jarvis devolve um resumo com os momentos principais e o minuto de cada um (no YouTube, cada minuto abre o vídeo naquele ponto). Tudo vira uma nota em `Vídeos/`, e a conversa continua sobre o vídeo: "em que minuto falaram de preço?", "como eu me saí nessa gravação?". Usa a mesma chave grátis do Gemini. |
 | 🔎 **Perguntar sobre esta nota** | Botão no inspetor do mapa e no editor da nota. Abre uma conversa focada só naquela nota: o Jarvis responde com base nela e avisa quando a nota não fala do assunto. |
 | 🛡️ **Proteção do servidor** | Só ouve em `localhost` por padrão, recusa páginas de outros sites, limita o tamanho dos pedidos e quantas perguntas à IA cabem por minuto, barra caminhos de nota para fora da pasta de memória e manda cabeçalhos de segurança (CSP e outros). |
@@ -156,6 +156,7 @@ A pesquisa na web usa a busca do Google que já vem no Gemini (Grounding with Go
 
 - **Pedir**: "o que está acontecendo no mundo?", "o que está acontecendo no Brasil?", "quais são as notícias de hoje", "manchetes do dia", "notícias sobre inteligência artificial". Sem dizer onde, ele traz os destaques do Brasil. Também tem a frase pronta **notícias do mundo** embaixo do chat.
 - **Ouvir**: ele fala as 5 principais manchetes, numeradas ("Primeira: …"). Na tela, cada uma aparece numa linha com o nome do jornal, que abre a notícia original.
+- **Globo**: enquanto ele lê, um globo de pontos no canto da tela gira até o lugar de cada notícia e marca o número dela. O lugar sai de uma lista de países, estados e cidades que o Jarvis conhece; o que ela não acha, o Gemini completa (se houver chave). Notícia do Brasil sem lugar citado fica no Brasil. O × fecha o globo; "desliga o globo" ou Configurações > Aparência tiram de vez.
 - **Detalhar**: diga "conta a 2 inteira", "fala mais da terceira", "detalha a última" ou toque no número em **Contar inteira**. Ele pesquisa a notícia na web e conta o contexto em poucas frases, com as fontes. **Salvar como nota** guarda em `Pesquisas/`.
 - As manchetes vêm do RSS do Google Notícias, grátis e sem chave. Para usar outro jornal, ponha o endereço do RSS em `JARVIS_NOTICIAS_BRASIL` ou `JARVIS_NOTICIAS_MUNDO`.
 
@@ -227,6 +228,7 @@ jarvis/
 │   ├── fontes.js        marcas [1] das respostas e nota da pesquisa na web
 │   ├── midia.js         assistir vídeos e áudios (arquivo ou YouTube) com o Gemini
 │   ├── noticias.js      manchetes do Google Notícias (RSS) e o resumo falado e numerado
+│   ├── lugares.js       países, estados e cidades para achar onde é cada notícia
 │   ├── historico.js     histórico de conversas em data/conversas.json
 │   ├── seguranca.js     cabeçalhos, limites de tamanho e de uso, origem dos pedidos
 │   ├── vault.js         notas .md, mapa, lembretes, contas e skills
@@ -235,7 +237,7 @@ jarvis/
 │   ├── config.js        configurações salvas em data/config.json
 │   ├── load-env.js      lê o arquivo .env ao iniciar
 │   └── util.js          datas em português e utilidades
-├── public/              interface (HTML, CSS e JavaScript puros)
+├── public/              interface (HTML, CSS e JavaScript puros; globo.js é o globo das notícias)
 ├── modelo-memoria/      notas de exemplo copiadas na primeira vez
 ├── demo/                demonstração online: servidor no navegador e notas extras de exemplo
 ├── docs/                imagens do README
@@ -244,6 +246,8 @@ jarvis/
 ├── CONTRIBUTING.md      como contribuir
 └── SECURITY.md          como avisar sobre falhas de segurança
 ```
+
+O contorno da Terra no globo é uma máscara de 2 em 2 graus feita a partir do [Natural Earth](https://www.naturalearthdata.com/), que é de domínio público.
 
 ## Privacidade
 
@@ -263,7 +267,7 @@ Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 npm test
 ```
 
-Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, o diagnóstico da voz, as respostas com fonte, a nota da pesquisa na web, as notícias (leitura do feed, resumo numerado e os pedidos "conta a 2 inteira") e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
+Os testes rodam no modo local, sem chave de IA, com pastas temporárias. Cobrem datas em português, lembretes, contas, notas e skills, o mapa, as configurações, a voz, o PIN e a proteção do servidor, o histórico de conversas, a abertura, as frases de espera, os sons de aviso, os comandos de tema e modos, o diagnóstico da voz, as respostas com fonte, a nota da pesquisa na web, as notícias (leitura do feed, resumo numerado, os pedidos "conta a 2 inteira", o lugar de cada manchete e as contas do globo) e o assistir vídeos e áudios. A IA e o Google (agenda e e-mails) são testados com respostas de mentira, sem internet.
 
 Para mexer no código, `npm run dev` reinicia o Jarvis sozinho a cada arquivo salvo.
 

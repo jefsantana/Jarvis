@@ -173,3 +173,10 @@ test('notícias: depois da lista, "conta a 2 inteira" escolhe a notícia certa',
 test('espera: tem frases para as notícias', () => {
   assert.ok(ESPERA.noticias.mordomo.length);
 });
+
+test('tela: liga e desliga o globo das notícias pela voz', () => {
+  assert.equal(comandoDeTela('desliga o globo').chave, 'globoNoticias');
+  assert.equal(comandoDeTela('desliga o globo').ligar, false);
+  assert.equal(comandoDeTela('liga o globo das notícias').ligar, true);
+  assert.equal(confirmacaoDeTela(comandoDeTela('desliga o globo'), 'objetivo'), 'Globo das notícias desligado.');
+});

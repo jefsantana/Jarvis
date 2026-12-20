@@ -59,6 +59,7 @@
     { re: /\bpulsos?\b/, chave: 'pulsos', nome: 'Pulsos', fim: 'os' },
     { re: /\bisolar\b/, chave: 'foco', nome: 'Isolar', fim: 'o' },
     { re: /\bmaos livres\b/, chave: 'maosLivres', nome: 'Mãos livres', fim: 'o' },
+    { re: /\bglobo( das noticias)?\b/, chave: 'globoNoticias', nome: 'Globo das notícias', fim: 'o' },
     { re: /^(a )?(sua )?voz\b|\bresposta falada\b/, chave: 'vozAtiva', nome: 'Voz', fim: 'a' },
   ];
   const LIGAR = /^(liga|ligue|ligar|ativa|ative|ativar|acende|acenda|acender|abre|abra|abrir|mostra|mostre|mostrar|entra|entre|entrar|bota|bote|coloca|coloque|poe|ponha)\b/;

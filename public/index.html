@@ -137,6 +137,7 @@
 
       <h4>Aparência</h4>
       <label class="fld">Tema de cores<select class="inp" data-cfg="tema" id="cfgTema"><option value="padrao">Padrão (verde)</option><option value="oceano">Oceano (destaque azul-turquesa)</option><option value="aurora">Aurora (destaque azul-céu e lilás)</option><option value="lagoa">Lagoa (destaque verde-água)</option></select></label>
+      <label class="chk"><input type="checkbox" data-cfg="globoNoticias"> Globo que gira até o lugar de cada notícia</label>
 
       <h4>Voz</h4>
       <label class="chk"><input type="checkbox" data-cfg="vozAtiva"> Responder falando</label>
@@ -197,6 +198,7 @@
 
   <div id="filter" class="panel"><h4>Filtro <em id="flTotal"></em></h4><div id="fls"></div></div>
 
+  <div id="globo" class="panel" hidden><canvas aria-hidden="true"></canvas><div class="globoTop"><small class="globoRot">Notícias pelo mundo</small><button class="x" title="Fechar o globo" aria-label="Fechar o globo">×</button></div></div>
   <div id="cam" class="panel" hidden><video id="camVideo" muted playsinline autoplay></video><div class="camTop"><small>CÂMERA · só na sua tela, nada é gravado</small><button class="x" id="camX" title="Desligar a câmera" aria-label="Desligar a câmera">×</button></div></div>
 
   <div id="hud">
@@ -283,6 +285,7 @@
   </div>
 </div>
 <script src="comandos.js"></script>
+<script src="globo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

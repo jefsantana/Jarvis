@@ -203,6 +203,14 @@ textarea.inp{resize:vertical;line-height:1.5}
 /* câmera: prévia pequena, só na tela */
 #cam{right:230px;top:12px;width:208px;padding:6px;z-index:4}
 #cam[hidden]{display:none}
+#globo{right:230px;top:12px;width:250px;padding:6px;z-index:4}
+#globo[hidden]{display:none}
+#globo canvas{display:block;width:100%;aspect-ratio:1;border-radius:10px}
+#globo .globoTop{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px}
+#globo .globoRot{font:600 10px var(--mono);letter-spacing:.05em;color:var(--acc-txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#globo .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:0 2px}
+#globo .x:hover{color:var(--coral)}
+#app:has(#cam:not([hidden])) #globo{top:150px}
 #cam video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;background:#000;transform:scaleX(-1)}
 #cam .camTop{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px}
 #cam small{font:600 8.5px var(--mono);letter-spacing:.06em;color:var(--muted)}
@@ -336,6 +344,8 @@ textarea.inp{resize:vertical;line-height:1.5}
   #hud .tgs,#hud .modes,#hud .temas,#hud #think{display:none}
   #filter{display:none}
   #cam{right:auto;left:12px;top:100px;width:140px;z-index:5}
+  #globo{right:12px;top:100px;width:160px;z-index:5}
+  #app:not(.sideclosed) #globo{display:none}
   #cam small{display:none}
   #app:not(.sideclosed) #cam{display:none}
   #modos{display:none;position:absolute;left:12px;top:100px;width:164px;padding:8px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
